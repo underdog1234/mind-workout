@@ -25,7 +25,11 @@ for b in sorted(tier[10]|tier[20]):
     n=sum(1 for w in bylen if w!=b and fits(w,b))
     if 10<=n<=60: bases.append(b)
 print('words',len(alls),'common',len(common),'puzzles',len(bases))
-data='const W='+json.dumps(dict(all=' '.join(sorted(alls)),common=' '.join(bylen),bases=' '.join(bases)))+';'
+clues=dict(l.split('|',1) for l in open('clues.txt').read().splitlines())
+P=json.load(open('puzzles.json'))
+missing=[w for p in P for w in p if w not in clues]; assert not missing,missing
+data='const W='+json.dumps(dict(all=' '.join(sorted(alls)),puzzles=P,clues=clues))+';'
+
 UA={'User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36'}
 get=lambda u:urllib.request.urlopen(urllib.request.Request(u,headers=UA)).read()
 fonts=''

@@ -1,0 +1,215 @@
+accept|Please ___ this gift from all of us.
+act|Stop talking and start to ___.
+affect|The rain will ___ our plans.
+against|She leaned her bike ___ the wall.
+ago|I moved here two years ___.
+almost|We are ___ there, just one more street.
+also|He can sing, and he can ___ dance.
+amusing|The joke was very ___.
+angry|He was ___ that someone scratched his car.
+apology|I owe you an ___ for being late.
+ate|I ___ toast for breakfast.
+byte|Eight bits make one ___.
+car|We drove to town in the new ___.
+care|Take ___ on the icy path.
+case|She packed her suit___ for the trip.
+cat|The ___ purred on my lap.
+century|A hundred years make a ___.
+comment|Leave a ___ under the video.
+confuse|Road signs like that only ___ drivers.
+consist|Water molecules ___ of hydrogen and oxygen.
+content|The cat looked happy and ___ by the fire.
+cost|How much does this ___?
+crash|There was a loud ___ as the plates fell.
+day|Have a lovely ___.
+dealing|He is ___ the cards for the next game.
+deeming|The judge is ___ the rule unfair.
+define|Can you ___ that word for me?
+die|Without water, the plant will ___.
+direct|Is there a ___ flight, with no stops?
+display|The shop put the cakes on ___.
+doe|A female deer is called a ___.
+dog|The ___ wagged its tail.
+doing|What are you ___ this weekend?
+drastic|Selling the house was a ___ step.
+draw|Can you ___ me a picture?
+eat|It is time to ___ dinner.
+elect|Every three years we ___ a new council.
+else|Is there anything ___ you need?
+end|We stayed until the very ___.
+ensure|Lock the gate to ___ the dog stays in.
+err|To ___ is human.
+fail|If you never try, you cannot ___.
+failing|His eyesight is slowly ___.
+fan|Turn on the ___, it is so hot.
+far|How ___ is it to the beach?
+fast|That runner is very ___.
+feed|Don't forget to ___ the fish.
+feel|I ___ much better today.
+feeling|I have a good ___ about this.
+feet|My ___ are sore from walking.
+final|This is your ___ warning.
+fine|Don't worry, everything is ___.
+fish|We caught three ___ off the wharf.
+flag|The ___ flapped in the wind.
+form|Please fill in this ___.
+forming|Dark clouds are ___ over the hills.
+fortune|She made a ___ selling her invention.
+forward|I look ___ to seeing you.
+front|Please wait at the ___ door.
+fun|The party was great ___.
+gain|No pain, no ___.
+gap|Mind the ___ between the train and the platform.
+gas|The stove runs on ___.
+got|I ___ your message this morning.
+grow|Tomatoes ___ well in summer.
+growing|The children are ___ up so quickly.
+grown|You have ___ taller since last year.
+gun|The starter fired the ___ to begin the race.
+help|Can you ___ me lift this?
+helping|Would you like a second ___ of pie?
+hid|The boy ___ behind the couch.
+high|The kite flew ___ in the sky.
+highest|Everest is the ___ mountain on Earth.
+himself|He built the shed all by ___.
+history|We learned about the war in ___ class.
+hit|She ___ the ball over the fence.
+hold|Can you ___ my bag for a moment?
+holding|They walked along ___ hands.
+home|There is no place like ___.
+hot|Careful, the soup is very ___.
+hung|She ___ her coat on the hook.
+info|Send me the ___ about the event.
+into|He dived ___ the pool.
+keen|She is ___ to try the new game.
+king|The ___ wore a golden crown.
+knew|I ___ you would say that.
+last|Who ate the ___ biscuit?
+lay|The hens ___ eggs every morning.
+leg|He broke his ___ playing rugby.
+let|Please ___ me know when you arrive.
+lie|Never tell a ___.
+life|A cat is said to have nine ___.
+line|We stood in ___ for an hour.
+list|Write milk on the shopping ___.
+listen|Please ___ carefully.
+lock|Don't forget to ___ the door.
+locking|I am ___ up for the night.
+log|Put another ___ on the fire.
+logic|The puzzle can be solved with simple ___.
+long|It was a ___ drive home.
+loop|Tie the string into a ___.
+lost|I ___ my keys again.
+lot|Thanks a ___ for your help.
+main|The ___ meal of the day is dinner.
+man|An old ___ sat on the park bench.
+meeting|The ___ starts at ten o'clock.
+men|Two ___ carried the piano upstairs.
+met|We first ___ at a wedding.
+method|There is an easier ___ for doing this.
+mine|That cup is ___, not yours.
+minor|It is only a ___ scratch.
+mistake|I made a spelling ___.
+need|I ___ a glass of water.
+net|The ball went into the ___.
+network|The phone could not find the ___.
+none|I looked for biscuits but there were ___.
+note|She left a ___ on the fridge.
+nothing|The box was empty, with ___ inside.
+noting|It is worth ___ that entry is free.
+often|How ___ do you visit?
+old|My grandad is very ___ and wise.
+once|I have only been there ___.
+outer|Peel off the ___ layer of the onion.
+owing|You still have money ___ on that bill.
+permit|You need a ___ to park here.
+person|She is a very kind ___.
+petrol|The car is nearly out of ___.
+pile|There is a ___ of washing to fold.
+place|This is a great ___ for a picnic.
+play|The kids went outside to ___.
+poet|The ___ read her latest verses.
+port|The ship sailed into ___.
+post|The letter arrived in the ___.
+prime|Seven is a ___ number.
+pushing|Stop ___ and wait your turn.
+race|He came first in the ___.
+ran|She ___ to catch the bus.
+raw|Sushi is often made with ___ fish.
+reading|I am ___ a great book.
+reflect|Mirrors ___ light.
+request|The band played the song by ___.
+respond|Please ___ to the invitation by Friday.
+restore|They plan to ___ the old theatre.
+rid|It is time to get ___ of this junk.
+ride|Can I ___ your bike?
+ring|He gave her a diamond ___.
+role|She played the lead ___ in the show.
+row|We sat in the front ___.
+run|I go for a ___ every morning.
+sad|The ending of the film was very ___.
+safest|A seatbelt on is the ___ way to travel.
+sale|The sofa was half price in the ___.
+sat|The dog ___ when told to.
+search|The police began to ___ the area.
+see|I can ___ the sea from here.
+select|Please ___ one option.
+seminar|The students attended a ___ on science.
+send|I will ___ you an email.
+set|The sun will ___ at eight.
+setting|Change the ___ on the oven.
+shelf|Put the book back on the ___.
+sign|The ___ said no parking.
+sit|Come and ___ beside me.
+slip|Don't ___ on the wet floor.
+smile|Say cheese and ___ for the camera.
+son|Their daughter and ___ came to visit.
+sort|Please ___ the washing by colour.
+special|Today is a very ___ day.
+spend|How much did you ___?
+stop|The bus will ___ here.
+store|We ___ the tools in the shed.
+sum|Add them up to find the ___.
+sun|The ___ rises in the east.
+support|Thank you for your ___.
+sure|Are you ___ about that?
+tape|Stick it down with some ___.
+tea|Would you like a cup of ___?
+ten|Five and five make ___.
+term|School ___ starts next week.
+testing|We are ___ the new microphone.
+them|I saw the kids and waved to ___.
+there|Put the box over ___.
+thereby|He sold his car, ___ saving on costs.
+they|The twins said ___ were hungry.
+thing|What is that ___ on the table?
+throw|Can you ___ the ball to me?
+thrown|The rider was ___ from the horse.
+tie|He wore a shirt and ___.
+time|What ___ is it?
+tin|Open a ___ of beans.
+top|The star goes on ___ of the tree.
+tree|A bird built a nest in the ___.
+tried|I ___ my best.
+try|Would you like to ___ some cake?
+tune|She hummed a happy ___.
+turn|It is your ___ to roll the dice.
+use|May I ___ your phone?
+using|Are you ___ this chair?
+van|The movers arrived in a big ___.
+vary|Prices ___ from shop to shop.
+varying|The paint came in ___ shades of blue.
+warn|I must ___ you, the dog barks.
+warning|The sign gave a ___ about rocks.
+week|There are seven days in a ___.
+weekend|We relax at the ___.
+whilst|She hummed ___ she worked.
+wide|The river is very ___ here.
+widest|This is the ___ part of the river.
+wish|Make a ___ and blow out the candles.
+with|I would like fish ___ chips.
+won|Our team ___ the game.
+word|What is another ___ for happy?
+working|The lift is not ___ today.
+worn|My old shoes are ___ out.
+from|I got a letter ___ my aunt.

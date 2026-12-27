@@ -10,7 +10,7 @@ const ORDER=['flash','grid','word'];
 const rnd=n=>Math.random()*n|0, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* timers that die with the screen */
 let timers=[],token=0;
-const later=(f,ms)=>{const t=token;timers.push(setTimeout(()=>{if(t===token)f()},ms))};
+const later=(f,ms)=>{const t=token,id=setTimeout(()=>{if(t===token)f()},ms);timers.push(id);return id};
 const screen=html=>{token++;timers.forEach(clearTimeout);timers=[];document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
 const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
 /* dates and streaks */
@@ -40,48 +40,55 @@ function greeting(){
   return'Keep it going. Today makes '+(s.now+1)+'.';
 }
 /* navigation */
-const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['progress','Progress'],['more','Backup']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
-const wireNav=()=>on('[data-go]',e=>({home,progress,more})[e.dataset.go]());
-let inGame=false;
+const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['games','Games'],['progress','Progress'],['more','Backup']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+const wireNav=()=>on('[data-go]',e=>({home,games,progress,more})[e.dataset.go]());
+let inGame=false,from=null;
 try{history.replaceState({h:1},'')}catch(e){}
-addEventListener('popstate',()=>{inGame=false;home()});
+addEventListener('popstate',()=>{inGame=false;(from||home)()});
 const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e){}}};
-const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}home()};
+const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}(from||home)()};
 const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
 function home(){
   inGame=false;
-  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g).reduce((m,x)=>Math.max(m,x.score),0);
+  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay).reduce((m,x)=>Math.max(m,x.score),0);
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
   <ul class="games">${ORDER.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
   <div class="pad" style="margin-top:auto"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div></main>${nav('home')}`);
   wireNav();
-  on('#go',()=>workout(0,[]));
-  on('[data-g]',e=>{enter();PLAY[e.dataset.g](r=>result(r,null))});
+  on('#go',()=>{from=home;workout(0,[])});
+  on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,results){
   enter();
   PLAY[ORDER[i]](r=>result(r,{i,results:[...results,r]}));
 }
 function result(r,flow){
-  const prev=S.sessions.filter(x=>x.g===r.g).map(x=>x.score);
-  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note});
+  const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
+  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
   const lastOne=flow&&flow.i===ORDER.length-1;
   if(lastOne&&!S.days.includes(today()))S.days.push(today());
   save();
-  const pb=prev.length&&r.score>Math.max(...prev);
+  const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
-  const line=!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
+  const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p>
   ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
-  <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[ORDER[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':'Back to today'}</button></div></main>`);
+  <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[ORDER[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.results));
   on('#end',leave);
 }
 function intro(g,text,extra,start){
   screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p></div><div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);
+}
+function games(){
+  inGame=false;
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">Everything you can play today, ${nice(today())}.</p></div>
+  <ul class="cards">${ORDER.map(g=>{const t=S.sessions.filter(x=>x.g===g&&x.d===today());return`<li><h2>${G[g][0]}</h2><p>${G[g][1]}</p><p class="${t.length?'badge':''}">${t.length?'Played today. Best '+Math.max(...t.map(x=>x.score)).toLocaleString():'Not played yet today'}</p><button class="${t.length?'alt':'cta'}" data-g="${g}">${t.length?'Play again':'Play'}</button></li>`}).join('')}</ul></main>${nav('games')}`);
+  wireNav();
+  on('[data-g]',e=>{enter();from=games;PLAY[e.dataset.g](r=>result(r,null))});
 }
 /* ---------- Flash Field ---------- */
 const SHAPE={circle:'<circle cx="50" cy="50" r="30" fill="#f4f2ff"/>',square:'<rect x="22" y="22" width="56" height="56" fill="#f4f2ff"/>'};
@@ -162,53 +169,60 @@ function gridGame(done){
   }
 }
 /* ---------- Word Weave ---------- */
-const WORDS=new Set(W.all.split(' ')),COMMON=W.common.split(' ');
+const WORDS=new Set(W.all.split(' '));
 const fits=(w,letters)=>{const p=[...letters];return[...w].every(ch=>{const i=p.indexOf(ch);if(i<0)return false;p.splice(i,1);return true})};
 function wordGame(done){
-  let pool=W.bases.split(' ').filter(b=>!S.seen.includes(b));if(!pool.length){S.seen=[];pool=W.bases.split(' ')}
-  const base=pool[rnd(pool.length)];
-  const all=COMMON.filter(w=>fits(w,base)&&w!==base).sort((a,b)=>b.length-a.length);
-  const targets=[base,...shuffle(all).slice(0,7)].sort((a,b)=>a.length-b.length||a.localeCompare(b));
+  const day=today(),[base,...rest]=W.puzzles[dayNum(day)%W.puzzles.length];
+  const targets=[...rest,base];targets.forEach(w=>WORDS.add(w));
+  const replay=S.sessions.some(x=>x.g==='word'&&x.d===day);
   let letters=shuffle([...base]);while(letters.join('')===base)shuffle(letters);
-  const found=[];let picks=[],score=0,left=150,over=false;
-  intro('word',`Make words of three letters or more from the letters given. One hidden word uses all of them.`,
+  const found=[];let picks=[],score=0,left=240,over=false,wait=0;
+  intro('word',`Each sentence is missing a word. Make it from the letters given, and it is accepted by itself.${replay?'<br><br>These are today’s words again, so this round is for practice.':''}`,
     `<button class="alt" id="rx" aria-pressed="${S.relaxed}" style="margin-bottom:18px"></button>`,play);
-  const label=()=>{const b=$('#rx');if(b)b.textContent=S.relaxed?'Relaxed: no timer':'Timed: 2½ minutes'};
+  const label=()=>{const b=$('#rx');if(b)b.textContent=S.relaxed?'Relaxed: no timer':'Timed: 4 minutes'};
   label();on('#rx',()=>{S.relaxed=!S.relaxed;save();label()});
   function play(){
-    const relaxed=S.relaxed;S.seen.push(base);save();
-    screen(`${bar('Quit')}<main><p class="msg" id="q">Find the hidden words</p><div class="slots" id="slots"></div><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
-    <div class="three"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="cta" id="ok">Enter</button></div><div class="two"><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></main>`);
+    const relaxed=S.relaxed;
+    screen(`<div class="word">${bar('Quit')}<p class="msg" id="q" aria-live="polite">Fill in the missing words</p><ol class="clues" id="slots"></ol><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
+    <div class="four"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></div>`);
     on('[data-leave]',leave);
     const hints={};
     const hud=()=>$('#hud').textContent=(relaxed?'':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  ·  ')+score+' points';
-    const slots=()=>$('#slots').innerHTML=targets.map(w=>{const got=found.includes(w);return`<span class="slot ${got?'got':over?'missed':''}">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</span>`}).join('');
-    const tiles=()=>{$('#tiles').innerHTML=letters.map((ch,i)=>`<button data-l="${i}" ${picks.includes(i)?'disabled':''}>${ch.toUpperCase()}</button>`).join('');on('[data-l]',e=>{picks.push(+e.dataset.l);tiles()});$('#en').textContent=picks.map(i=>letters[i]).join('').toUpperCase()};
+    const slots=()=>$('#slots').innerHTML=targets.map((w,n)=>{const got=found.includes(w);return`<li class="${got?'got':over?'missed':''}" data-w="${n}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</div></li>`}).join('');
     const say=t=>$('#q').textContent=t;
-    function submit(){
-      const w=picks.map(i=>letters[i]).join('');picks=[];tiles();
-      if(!w)return;
-      if(w.length<3)return say('Three letters or more');
-      if(found.includes(w))return say('Already found');
-      if(!WORDS.has(w)&&!targets.includes(w))return say(w.toUpperCase()+' is not in the list');
-      found.push(w);let pts=w.length*w.length*10;if(w.length===base.length)pts+=200;score+=pts;
-      say((targets.includes(w)?'Yes! +':'Bonus word +')+pts);slots();hud();
-      if(targets.every(t=>found.includes(t))){score+=left&&!relaxed?left*2:0;end()}
+    const typed=()=>picks.map(i=>letters[i]).join('');
+    const stop=()=>{clearTimeout(wait);wait=0};
+    const tiles=()=>{$('#tiles').innerHTML=letters.map((ch,i)=>`<button data-l="${i}" ${picks.includes(i)?'disabled':''}>${ch.toUpperCase()}</button>`).join('');on('[data-l]',e=>pick(+e.dataset.l));$('#en').textContent=typed().toUpperCase()};
+    const pick=i=>{picks.push(i);tiles();check()};
+    const clear=()=>{stop();picks=[];tiles()};
+    /* hidden words are taken at once, unless a longer one starts the same way; other real words after a short pause */
+    function check(){
+      stop();const w=typed();if(w.length<3)return;
+      const hidden=targets.includes(w),fresh=!found.includes(w);
+      if(fresh&&(hidden||WORDS.has(w))){
+        const longer=targets.some(t=>t!==w&&t.startsWith(w)&&!found.includes(t));
+        wait=later(()=>accept(w),hidden?(longer?1200:250):1500);
+      }else if(picks.length===letters.length)wait=later(()=>{say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
+    }
+    function accept(w){
+      if(over)return;clear();
+      found.push(w);let pts=w.length*w.length*10;if(w===base)pts+=200;score+=pts;
+      say((targets.includes(w)?'Yes! +':w.toUpperCase()+' is a bonus word +')+pts);slots();hud();
+      const el=app.querySelector(`[data-w="${targets.indexOf(w)}"]`);if(el)el.scrollIntoView({block:'nearest'});
+      if(targets.every(t=>found.includes(t))){score+=relaxed?0:left*2;end()}
     }
     function end(){
-      if(over)return;over=true;
+      if(over)return;over=true;stop();
       const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
-      slots();say('The words were:');$('#tiles').innerHTML='';$('#en').textContent='';
-      app.querySelectorAll('.three,.two').forEach(e=>e.remove());
-      $('main').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
-      on('#cont',()=>done({g:'word',score,note:`${hit} of ${targets.length} hidden words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}`}));
+      slots();say('The missing words:');$('#tiles').remove();$('#en').remove();$('.four').remove();
+      $('.word').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
+      on('#cont',()=>done({g:'word',score,replay,note:`${hit} of ${targets.length} words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}${replay?' Practice round.':''}`}));
     }
-    on('#sh',()=>{shuffle(letters);picks=[];tiles()});
-    on('#del',()=>{picks.pop();tiles()});
-    on('#ok',submit);
-    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;score=Math.max(0,score-20);say('A letter for 20 points');slots();hud()});
+    on('#sh',()=>{shuffle(letters);clear()});
+    on('#del',()=>{picks.pop();tiles();check()});
+    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;score=Math.max(0,score-20);say('A letter for 20 points');slots();hud();app.querySelector(`[data-w="${targets.indexOf(w)}"]`).scrollIntoView({block:'nearest'})});
     on('#fin',end);
-    document.onkeydown=e=>{if(over)return;if(e.key==='Enter'){e.preventDefault();submit()}else if(e.key==='Backspace'){picks.pop();tiles()}else{const i=letters.findIndex((c,j)=>c===e.key.toLowerCase()&&!picks.includes(j));if(i>=0){picks.push(i);tiles()}}};
+    document.onkeydown=e=>{if(over)return;if(e.key==='Backspace'){picks.pop();tiles();check()}else{const i=letters.findIndex((c,j)=>c===e.key.toLowerCase()&&!picks.includes(j));if(i>=0)pick(i)}};
     slots();tiles();hud();
     if(!relaxed){const tick=()=>{if(over)return;if(!document.hidden)left--;hud();left>0?later(tick,1000):end()};later(tick,1000)}
   }
@@ -218,7 +232,7 @@ const PLAY={flash:flashGame,grid:gridGame,word:wordGame};
 let pg='flash',range=30,table=false;
 function progress(){
   const s=streaks(),from=range?dayNum(today())-range+1:0;
-  const all=S.sessions.filter(x=>x.g===pg),data=all.filter(x=>dayNum(x.d)>=from);
+  const all=S.sessions.filter(x=>x.g===pg&&!x.replay),data=all.filter(x=>dayNum(x.d)>=from);
   const first=all.slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
   screen(`<main><h1 class="pad" style="margin-top:20px">Progress</h1>
   <div class="stats"><div><b>${s.now}</b><span>Day streak</span></div><div><b>${s.best}</b><span>Best streak</span></div><div><b>${new Set(S.days).size}</b><span>Workout days</span></div></div>
