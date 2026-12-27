@@ -1,6 +1,8 @@
 # Mind Workout
 
-Short brain games that work offline. The files at the top level are the built app; edit the ones in `src/`.
+Brain games that work offline, with no ads and no accounts: 27 games in six skills, a four-game daily workout, a score graph per game, a day streak, a monthly check-up and a weekly twist. Scores stay on your phone.
+
+The files at the top level are the built app; edit the ones in `src/` (`app.js` for the core, `games/` for the games).
 
 Build: `cd src && npm install && python3 build.py && node icons.js` (icons need Playwright).
 

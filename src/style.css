@@ -14,7 +14,7 @@ button:focus-visible{outline:3px solid var(--w);outline-offset:2px}
 .top{padding:10px 24px 0;font-weight:700;font-size:17px}
 .top button{min-height:44px;font-weight:700}
 main{flex:1;display:flex;flex-direction:column;padding-bottom:20px}
-.art svg{display:block;width:100%;height:auto;max-height:36vh;background:var(--panel)}
+.art svg{filter:hue-rotate(var(--hue,0deg));display:block;width:100%;height:auto;max-height:28vh;background:var(--panel)}
 .games{list-style:none;margin:12px 24px 18px}
 .games li{border-top:3px solid var(--b)}
 .games button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;text-align:left;font-size:19px;font-weight:700}
@@ -89,3 +89,22 @@ textarea{width:100%;height:96px;background:var(--panel);color:var(--w);border:2p
 .cards li{border-top:3px solid var(--b);padding:14px 0 20px}
 .cards p{color:var(--dim)}.cards p.badge{color:var(--p)}
 .cards button{margin-top:12px}
+.sec{font-size:17px;margin-top:8px;color:var(--b)}
+select{width:100%;min-height:48px;margin-top:14px;background:var(--panel);color:var(--w);border:2px solid #3a3978;font:700 16px 'Work Sans',sans-serif;padding:0 10px}
+.qz{flex:1;display:flex;flex-direction:column}
+.q{margin:14px 24px 0;font:400 24px/1.25 'Dela Gothic One',Impact,sans-serif;min-height:30px}
+.fb{margin:4px 24px 0;min-height:24px;font-weight:700;color:var(--p)}
+.st{margin:10px 24px 0;text-align:center}
+.st svg{display:block;margin:0 auto;max-width:100%}
+.opts{display:grid;gap:12px;margin:18px 24px 0}
+.opts button{min-height:64px;border:3px solid var(--b);font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center;padding:6px;line-height:1.3}
+.opts button svg{width:100%;max-width:84px;height:auto}
+.opts button.ok{background:var(--p);border-color:var(--p);color:var(--n)}.opts button.no{border-style:dashed;border-color:var(--w);opacity:.6}
+.huge{font:400 44px/1.2 'Dela Gothic One',Impact,sans-serif;padding:18px 0}
+.tbl{display:grid;gap:6px;margin:0 auto;max-width:340px}
+.tbl>*{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:var(--panel);font:400 22px 'Dela Gothic One',Impact,sans-serif;min-width:0}
+.tbl button.sel{background:var(--p);color:var(--n)}.tbl button.hot{outline:3px solid var(--w)}
+.tbl .dim{background:transparent;color:var(--b);font-size:18px}
+.kb{margin:auto 6px 0;display:flex;flex-direction:column;gap:6px}
+.kb div{display:flex;gap:4px;justify-content:center}
+.kb button{flex:1;max-width:40px;height:46px;background:var(--panel);font-weight:700;font-size:18px}

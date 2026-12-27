@@ -1,4 +1,4 @@
-import json,re,base64,hashlib,os,urllib.request,shutil
+import glob,json,re,base64,hashlib,os,urllib.request,shutil
 D='node_modules/'
 we=json.load(open(D+'wordlist-english/american-words-10.json')) if False else None
 def load(t):
@@ -28,7 +28,7 @@ print('words',len(alls),'common',len(common),'puzzles',len(bases))
 clues=dict(l.split('|',1) for l in open('clues.txt').read().splitlines())
 P=json.load(open('puzzles.json'))
 missing=[w for p in P for w in p if w not in clues]; assert not missing,missing
-data='const W='+json.dumps(dict(all=' '.join(sorted(alls)),puzzles=P,clues=clues))+';'
+data='const W='+json.dumps(dict(all=' '.join(sorted(alls)),puzzles=P,clues=clues,ladder=' '.join(sorted(w for w in tier[10] if len(w) in (3,4)))))+';'
 
 UA={'User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36'}
 get=lambda u:urllib.request.urlopen(urllib.request.Request(u,headers=UA)).read()
@@ -40,7 +40,7 @@ for f,w in (('Dela+Gothic+One',None),('Work+Sans:wght@500',500),('Work+Sans:wght
     fam='Dela Gothic One' if 'Dela' in f else 'Work Sans'
     fonts+=f"@font-face{{font-family:'{fam}';font-weight:{w or 400};src:url(data:font/woff2;base64,{base64.b64encode(get(url)).decode()}) format('woff2');font-display:block}}\n"
 art=open('art.svg').read().replace('width="390" height="392" ','preserveAspectRatio="xMidYMid slice" ')
-js=data+'const ART='+json.dumps(art)+';\n'+open('app.js').read()
+js=data+'const ART='+json.dumps(art)+';\n'+open('app.js').read().replace('//GAMES',''.join(open(f).read() for f in sorted(glob.glob('games/*.js'))))
 css=fonts+open('style.css').read()
 desc='Short brain games for speed, memory and words, with daily streaks and score graphs.'
 def page(head,body): return f'''<!doctype html>

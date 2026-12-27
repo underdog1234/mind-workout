@@ -5,8 +5,9 @@ const blank=()=>({v:1,sessions:[],levels:{flash:400,grid:1},days:[],relaxed:fals
 let S=blank(); try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-const G={flash:['Flash Field','Speed and attention'],grid:['Grid Echo','Memory'],word:['Word Weave','Language']};
-const ORDER=['flash','grid','word'];
+const SKILLS=['Speed and attention','Memory','Flexibility','Language','Maths','Problem solving'];
+const G={},PLAY={};
+const reg=(id,name,skill,play)=>{G[id]=[name,SKILLS[skill],skill];PLAY[id]=play};
 const rnd=n=>Math.random()*n|0, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* timers that die with the screen */
 let timers=[],token=0;
@@ -32,7 +33,7 @@ function streaks(){
 }
 function greeting(){
   const s=streaks();
-  if(!S.sessions.length)return'Welcome. Three short games to set your starting point.';
+  if(!S.sessions.length)return'Welcome. Four short games to set your starting point.';
   if(s.done)return['Done for today. Nice work.','That’s today’s workout in the bag.','Your brain got its stretch today.'][dayNum(today())%3];
   if(s.saving)return'You missed yesterday. Play today and your streak is safe.';
   if(!s.now)return'Good to see you again. A new streak starts today.';
@@ -54,20 +55,24 @@ function home(){
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
-  <ul class="games">${ORDER.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
-  <div class="pad" style="margin-top:auto"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div></main>${nav('home')}`);
+  <ul class="games">${plan().map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
+  <div class="pad"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div>
+  <p class="msg" style="margin-top:20px"><button data-g="${thisTwist()[0]}" style="text-align:left"><span class="badge">This week’s twist:</span> ${G[thisTwist()[0]][0]}. ${thisTwist()[1]}</button></p>
+  ${checkDue()?'<div class="pad" style="margin-top:16px"><button class="alt" id="ck">Monthly check-up is ready</button></div>':''}</main>${nav('home')}`);
   wireNav();
-  on('#go',()=>{from=home;workout(0,[])});
+  on('#ck',checkup);
+  on('#go',()=>{from=home;workout(0,plan())});
   on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
 }
-function workout(i,results){
+function workout(i,list){
   enter();
-  PLAY[ORDER[i]](r=>result(r,{i,results:[...results,r]}));
+  PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
   const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
+  if(twist(r.g))r.note='Twist week. '+r.note;
   S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
-  const lastOne=flow&&flow.i===ORDER.length-1;
+  const lastOne=flow&&flow.i===flow.list.length-1;
   if(lastOne&&!S.days.includes(today()))S.days.push(today());
   save();
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
@@ -75,18 +80,21 @@ function result(r,flow){
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p>
   ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
-  <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[ORDER[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
-  on('#next',()=>workout(flow.i+1,flow.results));
+  <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
+  on('#next',()=>workout(flow.i+1,flow.list));
   on('#end',leave);
 }
 function intro(g,text,extra,start){
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p></div><div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div><div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);
 }
 function games(){
   inGame=false;
-  screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">Everything you can play today, ${nice(today())}.</p></div>
-  <ul class="cards">${ORDER.map(g=>{const t=S.sessions.filter(x=>x.g===g&&x.d===today());return`<li><h2>${G[g][0]}</h2><p>${G[g][1]}</p><p class="${t.length?'badge':''}">${t.length?'Played today. Best '+Math.max(...t.map(x=>x.score)).toLocaleString():'Not played yet today'}</p><button class="${t.length?'alt':'cta'}" data-g="${g}">${t.length?'Play again':'Play'}</button></li>`}).join('')}</ul></main>${nav('games')}`);
+  const t={};S.sessions.filter(x=>x.d===today()).forEach(x=>{t[x.g]=Math.max(t[x.g]||0,x.score)});
+  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · replay':'Play'}</span></button></li>`;
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
+  <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
+  ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
   wireNav();
   on('[data-g]',e=>{enter();from=games;PLAY[e.dataset.g](r=>result(r,null))});
 }
@@ -140,9 +148,9 @@ function gridGame(done){
   intro('grid','Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.','',round);
   function round(){
     if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
-    const back=n>=N/2,seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
+    const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
     const want=back?[...seq].reverse():seq;let k=0;
-    if(n===N/2)return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play);
+    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play);
     play();
     function play(){
       screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
@@ -227,23 +235,36 @@ function wordGame(done){
     if(!relaxed){const tick=()=>{if(over)return;if(!document.hidden)left--;hud();left>0?later(tick,1000):end()};later(tick,1000)}
   }
 }
-const PLAY={flash:flashGame,grid:gridGame,word:wordGame};
+reg('flash','Flash Field',0,flashGame);reg('grid','Grid Echo',1,gridGame);reg('word','Word Weave',3,wordGame);
+//GAMES
+/* ---------- today's workout: four skills, longest unplayed first ---------- */
+function plan(){
+  const d=today();
+  if(S.plan&&S.plan.d===d&&S.plan.g.every(g=>G[g]))return S.plan.g;
+  const last={},skillLast=Array(6).fill(0);
+  S.sessions.forEach(x=>{if(!G[x.g])return;last[x.g]=Math.max(last[x.g]||0,x.t||1);skillLast[G[x.g][2]]=Math.max(skillLast[G[x.g][2]],x.t||1)});
+  const n=dayNum(d),tie=id=>[...id].reduce((a,c)=>(a*31+c.charCodeAt(0)+n*7)%1009,7);
+  const g=[0,1,2,3,4,5].sort((a,b)=>skillLast[a]-skillLast[b]||((a+n)%6)-((b+n)%6)).slice(0,4)
+    .map(k=>Object.keys(G).filter(id=>G[id][2]===k).sort((a,b)=>(last[a]||0)-(last[b]||0)||tie(a)-tie(b))[0]);
+  S.plan={d,g};save();return g;
+}
 /* ---------- progress ---------- */
-let pg='flash',range=30,table=false;
+let pg='',range=30,table=false;
 function progress(){
+  if(!G[pg]){const l=S.sessions[S.sessions.length-1];pg=l&&G[l.g]?l.g:'flash'}
   const s=streaks(),from=range?dayNum(today())-range+1:0;
   const all=S.sessions.filter(x=>x.g===pg&&!x.replay),data=all.filter(x=>dayNum(x.d)>=from);
   const first=all.slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
   screen(`<main><h1 class="pad" style="margin-top:20px">Progress</h1>
   <div class="stats"><div><b>${s.now}</b><span>Day streak</span></div><div><b>${s.best}</b><span>Best streak</span></div><div><b>${new Set(S.days).size}</b><span>Workout days</span></div></div>
-  <div class="chips">${ORDER.map(g=>`<button data-pg="${g}" aria-pressed="${g===pg}">${G[g][0]}</button>`).join('')}</div>
+  <div class="pad"><select id="pg" aria-label="Game">${SKILLS.map((k,i)=>`<optgroup label="${k}">${Object.keys(G).filter(g=>G[g][2]===i).map(g=>`<option value="${g}" ${g===pg?'selected':''}>${G[g][0]}</option>`).join('')}</optgroup>`).join('')}</select></div>
   <div class="chips">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([v,t])=>`<button data-r="${v}" aria-pressed="${v===range}">${t}</button>`).join('')}</div>
   ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${base?'The dashed line is your starting level.':''}</p>
   <div class="pad" style="margin-top:12px"><button class="alt" id="tb">${table?'Hide':'Show'} the numbers</button></div>
   ${table?`<table><tr><th>Date</th><th>Score</th></tr>${[...data].reverse().map(x=>`<tr><td>${x.d}</td><td>${x.score.toLocaleString()}</td></tr>`).join('')}</table>`:''}`
-  :`<p class="center pad">No ${G[pg][0]} scores ${range?'in this period':'yet'}. Play a round and your graph starts here.</p>`}</main>${nav('progress')}`);
-  wireNav();
-  on('[data-pg]',e=>{pg=e.dataset.pg;progress()});on('[data-r]',e=>{range=+e.dataset.r;progress()});on('#tb',()=>{table=!table;progress()});
+  :`<p class="center pad">No ${G[pg][0]} scores ${range?'in this period':'yet'}. Play a round and your graph starts here.</p>`}${checkSection()}</main>${nav('progress')}`);
+  wireNav();on('#ck',checkup);
+  $('#pg').onchange=e=>{pg=e.target.value;progress()};on('[data-r]',e=>{range=+e.dataset.r;progress()});on('#tb',()=>{table=!table;progress()});
   if(data.length)chart($('#ch'),data,base);
 }
 const nice=d=>{const[y,m,dd]=d.split('-');return +dd+' '+'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m-1]};
@@ -269,7 +290,7 @@ function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Backup</h1><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
-  <p class="msg" style="margin:24px 0 0">Sample version. Daily reminders are not in it yet.</p></div></main>${nav('more')}`);
+  </div></main>${nav('more')}`);
   wireNav();
   on('#cp',()=>{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#cp').textContent='Copied').catch(()=>{$('#cp').textContent='Selected. Now copy it'})});
   let armed=false;
