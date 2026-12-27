@@ -41,7 +41,7 @@ function greeting(){
   return'Keep it going. Today makes '+(s.now+1)+'.';
 }
 /* navigation */
-const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['games','Games'],['progress','Progress'],['more','Backup']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['games','Games'],['progress','Progress'],['more','More']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
 const wireNav=()=>on('[data-go]',e=>({home,games,progress,more})[e.dataset.go]());
 let inGame=false,from=null;
 try{history.replaceState({h:1},'')}catch(e){}
@@ -74,7 +74,7 @@ function result(r,flow){
   S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
   const lastOne=flow&&flow.i===flow.list.length-1;
   if(lastOne&&!S.days.includes(today()))S.days.push(today());
-  save();
+  save();markPlayed();
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
@@ -287,11 +287,11 @@ function chart(el,data,base){
 }
 /* ---------- backup ---------- */
 function more(){
-  screen(`<main><div class="pad" style="margin-top:20px"><h1>Backup</h1><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
   </div></main>${nav('more')}`);
-  wireNav();
+  wireNav();reminderSection();
   on('#cp',()=>{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#cp').textContent='Copied').catch(()=>{$('#cp').textContent='Selected. Now copy it'})});
   let armed=false;
   on('#do',()=>{

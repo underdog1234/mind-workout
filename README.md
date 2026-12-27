@@ -7,3 +7,5 @@ The files at the top level are the built app; edit the ones in `src/` (`app.js` 
 Build: `cd src && npm install && python3 build.py && node icons.js` (icons need Playwright).
 
 Word list: SCOWL via `wordlist-english`, filtered with `naughty-words`. Fonts: Dela Gothic One and Work Sans (SIL Open Font Licence).
+
+Daily reminder: the app makes a code on the More screen. Save it as the repository secret `REMINDER`; `.github/workflows/remind.yml` then sends a web push at the chosen hour. To test, run the "Daily reminder" workflow by hand. GitHub pauses schedules after 60 days without changes to a public repository.
