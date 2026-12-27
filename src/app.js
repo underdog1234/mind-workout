@@ -1,0 +1,271 @@
+(()=>{
+const $=s=>document.querySelector(s), app=$('#app');
+const KEY='mindworkout1';
+const blank=()=>({v:1,sessions:[],levels:{flash:400,grid:1},days:[],relaxed:false,seen:[]});
+let S=blank(); try{S=Object.assign(blank(),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+const G={flash:['Flash Field','Speed and attention'],grid:['Grid Echo','Memory'],word:['Word Weave','Language']};
+const ORDER=['flash','grid','word'];
+const rnd=n=>Math.random()*n|0, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+/* timers that die with the screen */
+let timers=[],token=0;
+const later=(f,ms)=>{const t=token;timers.push(setTimeout(()=>{if(t===token)f()},ms))};
+const screen=html=>{token++;timers.forEach(clearTimeout);timers=[];document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
+const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
+/* dates and streaks */
+const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dayNum=k=>{const[y,m,d]=k.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5};
+const today=()=>dayKey(new Date());
+/* one missed day is forgiven, at most once in any 7 days */
+function streaks(){
+  const days=[...new Set(S.days)].map(dayNum).sort((a,b)=>a-b);
+  let run=0,best=0,last=null,freeze=-99;
+  for(const d of days){
+    const gap=last===null?99:d-last;
+    if(gap===1)run++; else if(gap===2&&d-1-freeze>=7){run++;freeze=d-1} else{run=1;freeze=-99}
+    last=d;best=Math.max(best,run);
+  }
+  const t=dayNum(today()),gap=last===null?99:t-last;
+  const alive=gap<=1||(gap===2&&t-1-freeze>=7);
+  return{now:alive?run:0,best,done:gap===0,gap,saving:alive&&gap===2};
+}
+function greeting(){
+  const s=streaks();
+  if(!S.sessions.length)return'Welcome. Three short games to set your starting point.';
+  if(s.done)return['Done for today. Nice work.','That’s today’s workout in the bag.','Your brain got its stretch today.'][dayNum(today())%3];
+  if(s.saving)return'You missed yesterday. Play today and your streak is safe.';
+  if(!s.now)return'Good to see you again. A new streak starts today.';
+  if(s.now>=7)return s.now+' days running. That is real commitment.';
+  return'Keep it going. Today makes '+(s.now+1)+'.';
+}
+/* navigation */
+const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['progress','Progress'],['more','Backup']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
+const wireNav=()=>on('[data-go]',e=>({home,progress,more})[e.dataset.go]());
+let inGame=false;
+try{history.replaceState({h:1},'')}catch(e){}
+addEventListener('popstate',()=>{inGame=false;home()});
+const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e){}}};
+const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}home()};
+const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
+function home(){
+  inGame=false;
+  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g).reduce((m,x)=>Math.max(m,x.score),0);
+  screen(`<main><div class="art">${ART}</div>
+  <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
+  <p class="msg">${greeting()}</p>
+  <ul class="games">${ORDER.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
+  <div class="pad" style="margin-top:auto"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div></main>${nav('home')}`);
+  wireNav();
+  on('#go',()=>workout(0,[]));
+  on('[data-g]',e=>{enter();PLAY[e.dataset.g](r=>result(r,null))});
+}
+function workout(i,results){
+  enter();
+  PLAY[ORDER[i]](r=>result(r,{i,results:[...results,r]}));
+}
+function result(r,flow){
+  const prev=S.sessions.filter(x=>x.g===r.g).map(x=>x.score);
+  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note});
+  const lastOne=flow&&flow.i===ORDER.length-1;
+  if(lastOne&&!S.days.includes(today()))S.days.push(today());
+  save();
+  const pb=prev.length&&r.score>Math.max(...prev);
+  const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
+  const line=!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p>
+  ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
+  <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[ORDER[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':'Back to today'}</button></div></main>`);
+  on('#next',()=>workout(flow.i+1,flow.results));
+  on('#end',leave);
+}
+function intro(g,text,extra,start){
+  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p></div><div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  on('[data-leave]',leave);on('#start',start);
+}
+/* ---------- Flash Field ---------- */
+const SHAPE={circle:'<circle cx="50" cy="50" r="30" fill="#f4f2ff"/>',square:'<rect x="22" y="22" width="56" height="56" fill="#f4f2ff"/>'};
+const STAR='<path d="M50 14l10 24 26 2-20 17 6 26-22-14-22 14 6-26-20-17 26-2z" fill="#ff4f9f" stroke="#f4f2ff" stroke-width="4"/>';
+const TRI='<path d="M50 22L80 74H20Z" fill="none" stroke="#7f9bff" stroke-width="8"/>';
+const POS=[...Array(8)].map((_,i)=>[50+38*Math.cos(i*Math.PI/4-Math.PI/2),50+38*Math.sin(i*Math.PI/4-Math.PI/2)]);
+const at=(p,inner,size)=>`<svg viewBox="0 0 100 100" style="left:${p[0]-size/2}%;top:${p[1]-size/2}%;right:auto;bottom:auto;width:${size}%;height:${size}%">${inner}</svg>`;
+function flashGame(done){
+  const N=12;let n=0,ms=S.levels.flash||400,score=0,right=0,tail=[];
+  intro('flash','A shape flashes in the middle and a star flashes near the edge.<br><br>Say which shape you saw, then tap where the star was. It gets quicker as you get it right.','',round);
+  function round(){
+    if(n===N){const t=Math.round(tail.slice(-4).reduce((a,b)=>a+b,0)/4);S.levels.flash=Math.round(ms);return done({g:'flash',score,note:`${right} of ${N} right. Flash time around ${t} ms.`})}
+    const shape=rnd(2)?'circle':'square',spot=rnd(8),used=ms;
+    screen(`${bar('Quit',`${n+1} / ${N}`)}<main><h2 class="pad" id="q">Watch the middle</h2><div class="stage" id="st"></div><div id="ans"></div></main>`);
+    on('[data-leave]',leave);
+    const st=$('#st');st.innerHTML=at([50,50],'<path d="M50 30V70M30 50H70" stroke="#b4b6dc" stroke-width="7"/>',20);
+    later(()=>requestAnimationFrame(()=>{
+      let h=at([50,50],SHAPE[shape],22)+at(POS[spot],STAR,17);
+      if(used<250)shuffle([...Array(8).keys()].filter(i=>i!==spot)).slice(0,used<120?5:3).forEach(i=>h+=at(POS[i],TRI,14));
+      st.innerHTML=h;
+      later(()=>{ // mask
+        let m='';for(let i=0;i<90;i++)m+=`<rect x="${rnd(96)}" y="${rnd(96)}" width="${3+rnd(6)}" height="${3+rnd(6)}" fill="${['#7f9bff','#ff4f9f','#f4f2ff'][rnd(3)]}"/>`;
+        st.innerHTML=`<svg viewBox="0 0 100 100">${m}</svg>`;later(askShape,220);
+      },used);
+    }),800);
+    function askShape(){
+      if(!$('#st'))return;
+      st.innerHTML='';$('#q').textContent='Which was in the middle?';
+      $('#ans').innerHTML=`<div class="two">${['circle','square'].map(k=>`<button class="alt" data-s="${k}"><svg viewBox="0 0 100 100">${SHAPE[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
+      on('[data-s]',e=>askSpot(e.dataset.s));
+    }
+    function askSpot(pick){
+      $('#ans').innerHTML='';$('#q').textContent='Where was the star?';
+      st.innerHTML=POS.map((p,i)=>`<button class="spot" style="left:${p[0]}%;top:${p[1]}%" data-p="${i}" aria-label="Position ${['top','top right','right','bottom right','bottom','bottom left','left','top left'][i]}"></button>`).join('');
+      on('[data-p]',e=>{
+        const ok=pick===shape&&+e.dataset.p===spot;
+        app.querySelectorAll('[data-p]').forEach(b=>b.onclick=null);
+        app.querySelector(`[data-p="${spot}"]`).classList.add('ok');if(+e.dataset.p!==spot)e.classList.add('no');
+        $('#q').textContent=ok?'Got it':pick!==shape?'The middle was a '+shape:'The star was at the pink spot';
+        if(ok){right++;score+=Math.round(100+(700-used)/2)}
+        tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.82:1.25)));n++;later(round,900);
+      });
+    }
+  }
+}
+/* ---------- Grid Echo ---------- */
+function gridGame(done){
+  const N=8;let n=0,len=(S.levels.grid||1)+2,score=0,right=0,longest=0;
+  intro('grid','Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.','',round);
+  function round(){
+    if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
+    const back=n>=N/2,seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
+    const want=back?[...seq].reverse():seq;let k=0;
+    if(n===N/2)return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play);
+    play();
+    function play(){
+      screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
+      on('[data-leave]',leave);
+      const c=app.querySelectorAll('[data-c]'),dots=app.querySelectorAll('#dots i');
+      const banner=(cls,title,text)=>{const b=$('#bn');b.className='banner '+cls;b.firstChild.textContent=title;b.lastChild.textContent=text;$('#gr').className='grid '+cls};
+      banner('wait','Get ready',back?'You will tap these backwards':'You will tap these in the same order');
+      const lead=1600;
+      later(()=>banner('watch','Watch','Don’t tap yet'),lead-500);
+      seq.forEach((s,i)=>{later(()=>{c[s].classList.add('lit');dots[i].className='seen'},lead+i*800);later(()=>c[s].classList.remove('lit'),lead+i*800+550)});
+      later(()=>{banner('turn','Your turn',back?'Tap backwards: last one first':'Tap them in the same order');dots.forEach(d=>d.className='');c.forEach(b=>b.disabled=false)},lead+len*800+200);
+      on('[data-c]',e=>{
+        const i=+e.dataset.c,ok=i===want[k];
+        e.classList.add('tap');later(()=>e.classList.remove('tap'),200);
+        if(ok){dots[k].className='done';k++}
+        if(!ok||k===len){
+          c.forEach(b=>{b.onclick=null});
+          if(ok){right++;longest=Math.max(longest,len);score+=Math.round(len*100*(back?1.5:1));banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
+          else{c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
+          n++;later(round,1500);
+        }
+      });
+    }
+  }
+}
+/* ---------- Word Weave ---------- */
+const WORDS=new Set(W.all.split(' ')),COMMON=W.common.split(' ');
+const fits=(w,letters)=>{const p=[...letters];return[...w].every(ch=>{const i=p.indexOf(ch);if(i<0)return false;p.splice(i,1);return true})};
+function wordGame(done){
+  let pool=W.bases.split(' ').filter(b=>!S.seen.includes(b));if(!pool.length){S.seen=[];pool=W.bases.split(' ')}
+  const base=pool[rnd(pool.length)];
+  const all=COMMON.filter(w=>fits(w,base)&&w!==base).sort((a,b)=>b.length-a.length);
+  const targets=[base,...shuffle(all).slice(0,7)].sort((a,b)=>a.length-b.length||a.localeCompare(b));
+  let letters=shuffle([...base]);while(letters.join('')===base)shuffle(letters);
+  const found=[];let picks=[],score=0,left=150,over=false;
+  intro('word',`Make words of three letters or more from the letters given. One hidden word uses all of them.`,
+    `<button class="alt" id="rx" aria-pressed="${S.relaxed}" style="margin-bottom:18px"></button>`,play);
+  const label=()=>{const b=$('#rx');if(b)b.textContent=S.relaxed?'Relaxed: no timer':'Timed: 2½ minutes'};
+  label();on('#rx',()=>{S.relaxed=!S.relaxed;save();label()});
+  function play(){
+    const relaxed=S.relaxed;S.seen.push(base);save();
+    screen(`${bar('Quit')}<main><p class="msg" id="q">Find the hidden words</p><div class="slots" id="slots"></div><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
+    <div class="three"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="cta" id="ok">Enter</button></div><div class="two"><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></main>`);
+    on('[data-leave]',leave);
+    const hints={};
+    const hud=()=>$('#hud').textContent=(relaxed?'':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  ·  ')+score+' points';
+    const slots=()=>$('#slots').innerHTML=targets.map(w=>{const got=found.includes(w);return`<span class="slot ${got?'got':over?'missed':''}">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</span>`}).join('');
+    const tiles=()=>{$('#tiles').innerHTML=letters.map((ch,i)=>`<button data-l="${i}" ${picks.includes(i)?'disabled':''}>${ch.toUpperCase()}</button>`).join('');on('[data-l]',e=>{picks.push(+e.dataset.l);tiles()});$('#en').textContent=picks.map(i=>letters[i]).join('').toUpperCase()};
+    const say=t=>$('#q').textContent=t;
+    function submit(){
+      const w=picks.map(i=>letters[i]).join('');picks=[];tiles();
+      if(!w)return;
+      if(w.length<3)return say('Three letters or more');
+      if(found.includes(w))return say('Already found');
+      if(!WORDS.has(w)&&!targets.includes(w))return say(w.toUpperCase()+' is not in the list');
+      found.push(w);let pts=w.length*w.length*10;if(w.length===base.length)pts+=200;score+=pts;
+      say((targets.includes(w)?'Yes! +':'Bonus word +')+pts);slots();hud();
+      if(targets.every(t=>found.includes(t))){score+=left&&!relaxed?left*2:0;end()}
+    }
+    function end(){
+      if(over)return;over=true;
+      const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
+      slots();say('The words were:');$('#tiles').innerHTML='';$('#en').textContent='';
+      app.querySelectorAll('.three,.two').forEach(e=>e.remove());
+      $('main').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
+      on('#cont',()=>done({g:'word',score,note:`${hit} of ${targets.length} hidden words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}`}));
+    }
+    on('#sh',()=>{shuffle(letters);picks=[];tiles()});
+    on('#del',()=>{picks.pop();tiles()});
+    on('#ok',submit);
+    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;score=Math.max(0,score-20);say('A letter for 20 points');slots();hud()});
+    on('#fin',end);
+    document.onkeydown=e=>{if(over)return;if(e.key==='Enter'){e.preventDefault();submit()}else if(e.key==='Backspace'){picks.pop();tiles()}else{const i=letters.findIndex((c,j)=>c===e.key.toLowerCase()&&!picks.includes(j));if(i>=0){picks.push(i);tiles()}}};
+    slots();tiles();hud();
+    if(!relaxed){const tick=()=>{if(over)return;if(!document.hidden)left--;hud();left>0?later(tick,1000):end()};later(tick,1000)}
+  }
+}
+const PLAY={flash:flashGame,grid:gridGame,word:wordGame};
+/* ---------- progress ---------- */
+let pg='flash',range=30,table=false;
+function progress(){
+  const s=streaks(),from=range?dayNum(today())-range+1:0;
+  const all=S.sessions.filter(x=>x.g===pg),data=all.filter(x=>dayNum(x.d)>=from);
+  const first=all.slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
+  screen(`<main><h1 class="pad" style="margin-top:20px">Progress</h1>
+  <div class="stats"><div><b>${s.now}</b><span>Day streak</span></div><div><b>${s.best}</b><span>Best streak</span></div><div><b>${new Set(S.days).size}</b><span>Workout days</span></div></div>
+  <div class="chips">${ORDER.map(g=>`<button data-pg="${g}" aria-pressed="${g===pg}">${G[g][0]}</button>`).join('')}</div>
+  <div class="chips">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([v,t])=>`<button data-r="${v}" aria-pressed="${v===range}">${t}</button>`).join('')}</div>
+  ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${base?'The dashed line is your starting level.':''}</p>
+  <div class="pad" style="margin-top:12px"><button class="alt" id="tb">${table?'Hide':'Show'} the numbers</button></div>
+  ${table?`<table><tr><th>Date</th><th>Score</th></tr>${[...data].reverse().map(x=>`<tr><td>${x.d}</td><td>${x.score.toLocaleString()}</td></tr>`).join('')}</table>`:''}`
+  :`<p class="center pad">No ${G[pg][0]} scores ${range?'in this period':'yet'}. Play a round and your graph starts here.</p>`}</main>${nav('progress')}`);
+  wireNav();
+  on('[data-pg]',e=>{pg=e.dataset.pg;progress()});on('[data-r]',e=>{range=+e.dataset.r;progress()});on('#tb',()=>{table=!table;progress()});
+  if(data.length)chart($('#ch'),data,base);
+}
+const nice=d=>{const[y,m,dd]=d.split('-');return +dd+' '+'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[m-1]};
+function chart(el,data,base){
+  const w=el.clientWidth,h=230,L=46,R=14,T=12,B=26;
+  const raw=Math.max(base,...data.map(x=>x.score),10),step=Math.pow(10,Math.floor(Math.log10(raw/3)));
+  const inc=[1,2,5,10].map(m=>m*step).find(v=>v*3>=raw),max=inc*3;
+  const x=i=>data.length===1?(L+w-R)/2:L+i*(w-L-R)/(data.length-1),y=v=>T+(1-v/max)*(h-T-B);
+  let o=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Line chart of ${G[pg][0]} scores">`;
+  for(let i=0;i<=3;i++){const v=inc*i;o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2a5c"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#b4b6dc">${v>=1000?v/1000+'k':v}</text>`}
+  if(base)o+=`<line x1="${L}" x2="${w-R}" y1="${y(base)}" y2="${y(base)}" stroke="#b4b6dc" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  o+=`<polyline fill="none" stroke="#ff4f9f" stroke-width="2" stroke-linejoin="round" points="${data.map((d,i)=>x(i)+','+y(d.score)).join(' ')}"/>`;
+  if(data.length<=40)o+=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.score)}" r="4" fill="#ff4f9f" stroke="#0c0d1f" stroke-width="2"/>`).join('');
+  o+=`<circle id="hl" r="7" fill="none" stroke="#f4f2ff" stroke-width="2"/><text x="${L}" y="${h-6}" font-size="12" fill="#b4b6dc">${nice(data[0].d)}</text>${data.length>1?`<text x="${w-R}" y="${h-6}" text-anchor="end" font-size="12" fill="#b4b6dc">${nice(data[data.length-1].d)}</text>`:''}</svg>`;
+  el.innerHTML=o;
+  const svg=el.firstChild,hl=svg.querySelector('#hl');
+  const pick=i=>{const d=data[i];hl.setAttribute('cx',x(i));hl.setAttribute('cy',y(d.score));$('#tip').textContent=nice(d.d)+': '+d.score.toLocaleString()};
+  const move=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*w/r.width;pick(data.reduce((b,_,i)=>Math.abs(x(i)-px)<Math.abs(x(b)-px)?i:b,0))};
+  svg.onpointerdown=move;svg.onpointermove=move;pick(data.length-1);
+}
+/* ---------- backup ---------- */
+function more(){
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>Backup</h1><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
+  <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
+  <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
+  <p class="msg" style="margin:24px 0 0">Sample version. Daily reminders are not in it yet.</p></div></main>${nav('more')}`);
+  wireNav();
+  on('#cp',()=>{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#cp').textContent='Copied').catch(()=>{$('#cp').textContent='Selected. Now copy it'})});
+  let armed=false;
+  on('#do',()=>{
+    let d;try{d=JSON.parse($('#rs').value)}catch(e){}
+    const ok=d&&d.v===1&&Array.isArray(d.days)&&Array.isArray(d.sessions)&&d.sessions.every(x=>G[x.g]&&Number.isFinite(x.score)&&/^\d{4}-\d\d-\d\d$/.test(x.d))&&d.days.every(x=>/^\d{4}-\d\d-\d\d$/.test(x));
+    if(!ok){$('#st').textContent='That does not look like a backup.';return}
+    if(!armed){armed=true;$('#do').textContent='Tap again to replace current scores';return}
+    S=Object.assign(blank(),d);save();home();
+  });
+}
+home();
+})();
