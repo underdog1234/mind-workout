@@ -1,51 +1,16 @@
 /* ---------- language ---------- */
-const LINKS='sun:flower,light,burn|book:case,worm,mark|fire:work,place,man|foot:ball,print,step|rain:bow,coat,drop|snow:man,flake,board|hand:shake,writing,some|tooth:brush,paste,pick|water:fall,melon,proof|moon:light,walk,beam|horse:shoe,power,back|key:board,hole,ring|bed:room,time,rock|butter:fly,milk,scotch|cup:cake,board,hook|door:step,bell,mat|eye:lid,brow,sight|grass:hopper,land,roots|head:ache,line,light|jelly:fish,bean,roll|life:boat,guard,style|news:paper,letter,room|pan:cake,handle,fried|sea:shell,side,weed|star:fish,dust,board|tea:pot,spoon,cup|air:port,line,craft|back:yard,pack,bone|black:bird,board,mail|birth:day,place,mark|class:room,mate,work|day:dream,light,break|earth:quake,worm,bound|pine:apple,cone,wood|hair:brush,cut,pin|home:work,sick,town|ink:well,blot,stain|land:mark,slide,lord|night:fall,mare,gown|play:ground,mate,time|road:side,block,work|sand:paper,castle,box|ship:wreck,yard,mate|side:walk,line,show|some:one,thing,where|sweet:heart,corn,bread|time:table,less,line|wind:mill,screen,pipe|wheel:chair,barrow,house|pass:port,word,age|over:coat,board,look|out:side,fit,line|under:ground,water,stand|arm:chair,pit,band|ball:room,park,point|court:yard,room,ship|hot:dog,house,bed|lip:stick,balm,read|master:piece,mind,class|finger:print,nail,tip'.split('|').map(x=>{const[a,b]=x.split(':');return[a,b.split(',')]});
+const LINKS='sun:flower,light,burn|book:case,worm,mark|fire:work,place,man|foot:ball,print,step|rain:bow,coat,drop|snow:man,flake,board|hand:shake,writing,some|tooth:brush,paste,pick|water:fall,melon,proof|moon:light,walk,beam|horse:shoe,power,back|key:board,hole,ring|bed:room,time,rock|butter:fly,milk,scotch|cup:cake,board,hook|door:step,bell,mat|eye:lid,brow,sight|grass:hopper,land,roots|head:ache,line,light|jelly:fish,bean,roll|life:boat,guard,style|news:paper,letter,room|pan:cake,handle,fried|sea:shell,side,weed|star:fish,dust,board|tea:pot,spoon,cup|air:port,line,craft|back:yard,pack,bone|black:bird,board,mail|birth:day,place,mark|class:room,mate,work|day:dream,light,break|earth:quake,worm,bound|pine:apple,cone,wood|hair:brush,cut,pin|home:work,sick,town|ink:well,blot,stain|land:mark,slide,lord|night:fall,mare,gown|play:ground,mate,time|road:side,block,work|sand:paper,castle,box|ship:wreck,yard,mate|side:walk,line,show|some:one,thing,where|sweet:heart,corn,bread|time:table,less,line|wind:mill,screen,pipe|wheel:chair,barrow,house|pass:port,word,age|over:coat,board,look|out:side,fit,line|under:ground,water,stand|arm:chair,pit,band|ball:room,park,point|court:yard,room,ship|hot:dog,house,bed|lip:stick,balm,read|master:piece,mind,class|finger:print,nail,tip|after:noon,math,taste|any:one,thing,where|every:one,body,day|boat:house,yard,man|bath:room,tub,robe|blue:berry,print,bell|brain:storm,wave,wash|break:fast,down,through|camp:fire,site,ground|car:pet,go,ton|check:list,point,mate|corn:flakes,field,flour|country:side,man,woman|cross:road,word,bow|dish:cloth,washer,water|down:hill,stairs,pour|draw:back,bridge,string|drive:way,shaft,thru|drum:stick,beat,roll|farm:house,yard,land|feed:back,bag,lot|flag:pole,ship,stone|flash:light,back,card|fore:cast,head,ground|frame:work,up,less|gate:way,post,crash|gold:fish,mine,smith|grand:son,stand,parent|green:house,grocer,stone|guide:book,line,post|gun:powder,shot,fire|half:way,time,back|hall:mark,way,stand|heart:beat,break,felt|high:way,light,land|honey:comb,moon,dew|ice:berg,cap,breaker|jack:pot,knife,daw|jaw:bone,line,breaker|king:dom,fisher,pin|lady:bird,like,finger|lamp:shade,post,light|light:house,weight,ning|long:boat,hand,bow|main:land,stream,sail|milk:man,shake,maid|motor:bike,way,boat|neck:lace,tie,line|note:book,pad,worthy|nut:shell,meg,cracker|off:spring,shore,side|pad:lock,dock,dle|pay:roll,day,ment|pea:nut,cock,pod|pop:corn,gun,over|port:hole,folio,able|post:card,man,code|rail:way,road,line|red:wood,head,breast|sail:boat,cloth,fish|salt:water,bush,cellar|scare:crow,monger,dy|shoe:lace,horn,string|shop:keeper,lifter,front|sky:line,light,diver|slow:down,coach,poke|space:ship,craft,suit|stock:pile,room,market|sweat:shirt,band,shop|sword:fish,play,sman|table:spoon,cloth,ware|tail:gate,light,spin|team:mate,work,ster|thunder:storm,bolt,clap|tide:mark,way,line|tip:toe,off,top|toe:nail,hold,cap|tool:box,kit,bar|top:coat,soil,most|town:ship,house,hall|tree:house,top,line|turn:over,table,stile|up:hill,stairs,set|wall:paper,flower,nut|war:ship,fare,den|wash:room,stand,board|watch:dog,man,tower|week:end,day,night|wild:life,fire,cat|wood:land,pecker,work|work:shop,man,out|bag:pipe,ful,gage|bare:foot,back,ly|bee:hive,line,keeper|bull:dog,frog,dozer|bus:load,man,boy|candle:stick,light,wick|clock:wise,work,maker|cow:boy,shed,hide|dead:line,lock,pan|dust:bin,pan,man|ear:ring,drum,phone|egg:shell,plant,cup|fish:hook,net,monger|fox:glove,hole,hound|fruit:cake,less,ful|hay:stack,loft,fever|house:hold,boat,keeper|lime:stone,light,ade|lock:smith,down,jaw|love:bird,sick,ly|man:hole,kind,power|net:work,ball,ting|oat:meal,cake,en|paint:brush,work,ball|pig:tail,sty,let|quick:sand,silver,step|rose:mary,bud,wood|run:way,off,down|sheep:dog,skin,fold|sign:post,board,age|silver:ware,smith,fish|skate:board,park,r|soap:box,stone,suds|spear:mint,head,fish|sports:man,wear,car|steam:boat,ship,roller|sugar:cane,loaf,plum|summer:time,house,sault|swim:suit,wear,mer|take:off,over,away|tight:rope,wad,fisted|wheat:meal,germ,field|white:wash,board,bait|yard:stick,arm,age'.split('|').map(x=>{const[a,b]=x.split(':');return[a,b.split(',')]});
 let deck=[];
 q('link','Missing Link',3,{text:'One word goes in front of all three words to make new words. Find it.',make:(l,i)=>{
   if(!i)deck=sample(LINKS,LINKS.length);
-  const[a,ws]=deck[i%deck.length],opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a),3)]);
+  const[a,ws]=deck[i%deck.length],known=new Set(LINKS.flatMap(([h,t])=>t.map(w=>h+w))),
+    /* a wrong choice must not also make words with these three */
+    opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a&&ws.filter(w=>known.has(x+w)).length<2),3)]);
   return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
-const SHARP=[
-'Which is correct?|Their going to love it.|They’re going to love it.|There going to love it.#1',
-'Which is correct?|The dog wagged its tail.|The dog wagged it’s tail.#0',
-'Which is correct?|I could of gone.|I could have gone.#1',
-'Which is correct?|Fewer people came.|Less people came.#0',
-'Which is correct?|She and I went home.|Her and me went home.#0',
-'Which is correct?|You’re jacket is here.|Your jacket is here.#1',
-'Which is correct?|The rain will effect the game.|The rain will affect the game.#1',
-'Which is correct?|He is taller than me.|He is taller then me.#0',
-'Which is correct?|I seen it yesterday.|I saw it yesterday.#1',
-'Which is correct?|Each of the boys has a hat.|Each of the boys have a hat.#0',
-'Which is correct?|Who’s bag is this?|Whose bag is this?#1',
-'Which is correct?|Lie down and rest.|Lay down and rest.#0',
-'Which is clearest?|Due to the fact that it rained, we left.|Because it rained, we left.|It being the case of rain, we left.#1',
-'Which is clearest?|We will meet at noon.|We will proceed to have a meeting at noon.|A meeting will be met at noon.#0',
-'Which is clearest?|At this point in time, we are full.|We are currently at present full.|We are full now.#2',
-'Which is clearest?|Please reply by Friday.|It would be appreciated if a reply was made by Friday.|Replying, do it by Friday please if.#0',
-'Which is clearest?|She made a decision to go.|She decided to go.|A decision to go was made by her.#1',
-'Which is clearest?|The reason why is because he left.|He left, which is the reason as to why.|It happened because he left.#2',
-'Which word means brief?|Concise|Lengthy|Vague|Ornate#0',
-'Which word means careful with money?|Lavish|Frugal|Careless|Generous#1',
-'Which word means very tired?|Exhausted|Elated|Alert|Serene#0',
-'Which word means to make better?|Impair|Improve|Impose|Imply#1',
-'Which word is the opposite of scarce?|Rare|Plentiful|Meagre|Thin#1',
-'Which word means stubborn?|Obstinate|Flexible|Timid|Humble#0',
-'Which word means honest and direct?|Sly|Candid|Coy|Evasive#1',
-'Which word means to delay?|Hasten|Postpone|Cancel|Arrange#1',
-'Which is spelt correctly?|Definately|Definitely|Definitly#1',
-'Which is spelt correctly?|Seperate|Separate|Seperete#1',
-'Which is spelt correctly?|Necessary|Neccessary|Necesary#0',
-'Which is spelt correctly?|Occured|Ocurred|Occurred#2',
-'Which is spelt correctly?|Accommodate|Accomodate|Acommodate#0',
-'Which is spelt correctly?|Recieve|Receive|Receeve#1',
-'Which is spelt correctly?|Rhythm|Rythm|Rhythym#0',
-'Which is spelt correctly?|Embarass|Embarrass|Embaras#1',
-'Which is spelt correctly?|Calender|Calendar|Calandar#1',
-'Which is spelt correctly?|Privilege|Priviledge|Privelege#0'];
 q('sharp','Sharp Sentence',3,{text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
   if(!i)deck=sample(SHARP,SHARP.length);
-  const[body,a]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
-  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why:'The highlighted one is best',options:mix}}});
+  const[body,a,why]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
+  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,options:mix}}});
 reg('ladder','Word Ladder',3,done=>{
   const words=[...new Set(Object.keys(W.clues).concat(W.ladder.split(' ')))];
   const near=w=>words.filter(x=>x.length===w.length&&[...x].filter((c,i)=>c!==w[i]).length===1);

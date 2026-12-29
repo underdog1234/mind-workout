@@ -1,12 +1,12 @@
 /* ---------- flexibility ---------- */
 const SHP={circle:c=>`<circle cx="50" cy="50" r="36" fill="${c}"/>`,square:c=>`<rect x="16" y="16" width="68" height="68" fill="${c}"/>`,triangle:c=>`<path d="M50 10L92 84H8Z" fill="${c}"/>`};
 let rule=0;
-q('lane','Switch Lane',2,{text:'Tap the box that matches the card. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
+q('lane','Switch Lane',2,{text:'Each card belongs behind one of two doors. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
   if(!i)rule=0;else if(Math.random()<.15+l*.04)rule^=1;
   const shape=rnd(2),col=rnd(2),sw=twist('lane'),ans=(rule?col:shape)^sw;
   return{q:rule?'Sort by COLOUR':'Sort by SHAPE',answer:ans,limit:Math.max(1600,4200-l*260),why:rule?'This one was about colour':'This one was about shape',
     stage:svg(SHP[shape?'circle':'triangle'](col?PK:BL),100,100,160),
-    options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70),svg(SHP.circle(PK),100,100,70)])}}});
+    cls:'doors',options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70)+'<small>Blue triangle</small>',svg(SHP.circle(PK),100,100,70)+'<small>Pink circle</small>'])}}});
 const INK=[['BLUE',BL],['PINK',PK],['YELLOW',YE],['WHITE',WH]];
 let inkWord=false;
 q('ink','Ink Clash',2,{text:'Tap the <b>colour of the letters</b>, not the word. Later, if the word has a box around it, tap what the word says.',make:(l,i)=>{
