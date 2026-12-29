@@ -117,13 +117,30 @@ select{width:100%;min-height:48px;margin-top:14px;background:var(--panel);color:
 button:active:not(:disabled){scale:.93;filter:brightness(1.45)}
 .ripple{position:fixed;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:4px solid var(--w);pointer-events:none;z-index:9;animation:ripple .4s ease-out forwards}
 @keyframes ripple{from{scale:.3;opacity:.9}to{scale:1.3;opacity:0}}
-.redflash{position:fixed;inset:0;pointer-events:none;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(255,30,40,.28);box-shadow:inset 0 0 0 10px #ff2b36,inset 0 0 70px #ff2b36;animation:fade .55s ease-in forwards}
-.redflash b{font:700 130px/1 system-ui,sans-serif;color:#ff2b36;text-shadow:0 0 16px #000}
-@keyframes fade{60%{opacity:1}to{opacity:0}}
-#app.shake{animation:shake .42s}
-@keyframes shake{15%,55%{translate:-14px 0}35%,75%{translate:14px 0}90%{translate:-5px 0}}
-@media(prefers-reduced-motion:reduce){#app.shake,.ripple{animation:none}.ripple{display:none}}
+@media(prefers-reduced-motion:reduce){.bad,.ripple{animation:none}.ripple{display:none}}
 .go{margin-top:auto;position:sticky;bottom:0;background:var(--n);padding-top:14px;padding-bottom:14px}
 .lead{display:flex;justify-content:center;gap:14px}.lead figure{text-align:center;font-weight:700;color:var(--dim)}
 .clues li{padding:4px}.clues .slot{margin-top:3px}.clues .slot i{height:30px;line-height:30px;font-size:19px}
 @media(max-height:700px){.tbl{max-width:250px}.st .tbl{max-width:220px}.st .tbl svg{max-width:56px}.q{margin-top:8px}.opts{gap:8px;margin-top:10px}.opts button{min-height:50px}.opts button svg{max-width:52px}.how{margin-top:10px}}
+/* lives */
+.row.top{min-height:54px}.top button{min-width:56px}.top [data-leave]{text-align:left}.top [data-fin]{text-align:right}
+#hud{display:flex;align-items:center;gap:14px}.lives{display:inline-flex;gap:5px}.lives i{width:14px;height:14px;border-radius:50%;border:2px solid var(--p)}.lives i.on{background:var(--p)}
+.clock{height:6px;margin:8px 24px 0;background:var(--panel)}.clock i{display:block;height:100%;background:var(--b);animation:drain linear forwards}
+@keyframes drain{from{width:100%}to{width:0}}
+/* answers sit at the bottom, under the thumb */
+.qz>.opts{margin-top:auto;padding-top:14px;margin-bottom:22px}.qz>.opts button{min-height:80px}.qz>.opts.keys{margin-bottom:0}.qz>.opts.keys button{min-height:54px}
+.qz .how{margin-bottom:6px}.bottom{margin-top:auto;margin-bottom:8px}.bottom .two .alt{min-height:84px}
+.qz.cross>.opts button:nth-child(1){grid-area:1/2}.qz.cross>.opts button:nth-child(2){grid-area:2/3}.qz.cross>.opts button:nth-child(3){grid-area:3/2}.qz.cross>.opts button:nth-child(4){grid-area:2/1}
+.qz.cross>.opts button{min-height:62px}
+.opts button.missed{border-style:dashed;border-color:var(--p)}
+.opts button.no{border-color:#ff5560;border-style:solid;opacity:1;color:var(--w)}.fb.bad{color:#ff7a82;outline:0;animation:none}
+.bad{animation:nudge .4s;outline:3px solid #ff5560;outline-offset:2px}
+#app.bad{outline:0}
+@keyframes nudge{20%,60%{translate:-7px 0}40%,80%{translate:7px 0}}
+.slot2{display:grid;grid-template-rows:auto 66px;max-width:240px;margin:0 auto 10px;border:2px dashed #3a3978;padding:6px}.slot2 small{font-weight:700;color:var(--dim)}.slot2 b{font:400 40px/66px 'Dela Gothic One',Impact,sans-serif}.slot2.on{border:3px solid var(--b);background:var(--panel)}
+#app.word{height:100vh;height:100dvh;padding-bottom:12px}#app.word .top{flex:none}
+.scroll{flex:1;min-height:0;overflow-y:auto}
+.xw{gap:3px;margin-top:8px}.xw button{position:relative;font-size:20px}.xw small{position:absolute;top:1px;left:2px;font:700 10px sans-serif}
+.cur{margin-top:10px;font-weight:700}.cl{list-style:none;margin:6px 24px}.cl button{display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid #2b2a5c;color:var(--dim);min-height:44px}.cl button.got{text-decoration:line-through;opacity:.6}
+@media(max-height:700px){.qz>.opts button{min-height:56px}.qz>.opts{margin-bottom:10px;padding-top:6px}.slot2{grid-template-rows:auto 46px;margin-bottom:6px}.slot2 b{font-size:28px;line-height:46px}.bottom .two .alt{min-height:60px}}
+.qz:not(.cross) .opts:not(.keys):has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important}

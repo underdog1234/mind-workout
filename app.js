@@ -17,7 +17,7 @@ const run=t=>{t.at=Date.now();t.id=setTimeout(()=>{timers.delete(t);t.f()},t.lef
 const later=(f,ms)=>{const t={f,left:ms};timers.add(t);if(!document.hidden)run(t);return t};
 const cancel=t=>{if(t){clearTimeout(t.id);timers.delete(t)}};
 document.addEventListener('visibilitychange',()=>timers.forEach(t=>{clearTimeout(t.id);if(document.hidden){if(t.at)t.left=Math.max(0,t.left-(Date.now()-t.at));t.at=0}else{t.left+=800;run(t)}}));
-const screen=html=>{token++;[...timers].forEach(cancel);document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
+const screen=html=>{token++;[...timers].forEach(cancel);app.classList.remove('word');document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
 const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
 /* dates and streaks */
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -62,8 +62,8 @@ const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e
 const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}(from||home)()};
 const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
 function home(){
-  inGame=false;
-  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay).reduce((m,x)=>Math.max(m,x.score),0);
+  inGame=false;live=null;
+  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay&&x.m).reduce((m,x)=>Math.max(m,x.score),0);
   const list=plan(),done=doneToday(),todays=g=>{const x=S.sessions.find(x=>x.g===g&&x.d===today());return x?'<b class="badge">✓ '+x.score.toLocaleString()+'</b>':''};
   const label=s.done?'Play again':done.length&&done.length<list.length?`Carry on: ${list.length-done.length} to go`:'Start day '+(s.now+1);
   screen(`<main><div class="art">${ART}</div>
@@ -76,17 +76,17 @@ function home(){
   wireNav();
   on('#ck',checkup);
   on('#go',()=>{from=home;const rest=list.filter(g=>!playedToday(g));workout(0,rest.length?rest:list)});
-  on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
+  on('[data-g]',e=>{enter();from=home;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,list){
-  enter();
+  enter();capped=true;
   PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
   r.replay=r.replay||playedToday(r.g);
-  const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
+  const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay&&x.m).map(x=>x.score);
   if(twist(r.g))r.note='Twist week. '+r.note;
-  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
+  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay,m:2});
   const lastOne=flow&&flow.i===flow.list.length-1;
   const finished=!S.days.includes(today())&&plan().every(playedToday);
   if(finished)S.days.push(today());
@@ -101,19 +101,40 @@ function result(r,flow){
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
+  live=null;
   if(typeof text==='function')text=text();
   screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
-  inGame=false;
+  inGame=false;live=null;
   const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
   const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
   wireNav();
-  on('[data-g]',e=>{enter();from=games;PLAY[e.dataset.g](r=>result(r,null))});
+  on('[data-g]',e=>{enter();from=games;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
+}
+/* ---------- lives: every game runs until three mistakes, Finish, or two minutes in the workout ---------- */
+const CAP=120;let capped=false,live=null,away=0,awayAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(awayAt){away+=Date.now()-awayAt;awayAt=0}});
+/* a warm-up: start two levels below where you last reached */
+const warm=(id,low=1)=>Math.max(low,(S.levels[id]||low)-2);
+function newRun(finish){
+  const R={lives:3,score:0,done:false};const t0=Date.now(),a0=away;
+  const secs=()=>(Date.now()-t0-(away-a0))/1000;
+  R.end=why=>{if(R.done)return;R.done=true;clearInterval(iv);live=null;finish(why)};
+  /* call between rounds: true once the run has ended */
+  R.over=()=>{if(R.lives<=0)R.end('Out of lives.');else if(capped&&secs()>=CAP)R.end('That is your two minutes.');return R.done};
+  R.left=()=>Math.max(0,Math.ceil(CAP-secs()));
+  R.lose=el=>{R.lives--;oops(el);R.hud()};
+  R.hud=()=>{const h=$('#hud');if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
+  R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div>${html}`);
+    on('[data-leave]',()=>{R.done=true;clearInterval(iv);live=null;leave()});on('[data-fin]',()=>R.end('You finished early.'));R.hud()};
+  /* a long puzzle cannot hold the workout up for ever */
+  const iv=setInterval(()=>{if(live!==R)return clearInterval(iv);if(capped&&!document.hidden&&secs()>=CAP+30)R.end('That is your two minutes.')},1000);
+  live=R;return R;
 }
 /* ---------- Flash Field ---------- */
 const SHAPE={circle:'<circle cx="50" cy="50" r="30" fill="#f4f2ff"/>',square:'<rect x="22" y="22" width="56" height="56" fill="#f4f2ff"/>'};
@@ -122,13 +143,13 @@ const TRI='<path d="M50 22L80 74H20Z" fill="none" stroke="#7f9bff" stroke-width=
 const POS=[...Array(8)].map((_,i)=>[50+38*Math.cos(i*Math.PI/4-Math.PI/2),50+38*Math.sin(i*Math.PI/4-Math.PI/2)]);
 const at=(p,inner,size)=>`<svg viewBox="0 0 100 100" style="left:${p[0]-size/2}%;top:${p[1]-size/2}%;right:auto;bottom:auto;width:${size}%;height:${size}%">${inner}</svg>`;
 function flashGame(done){
-  const N=12;let n=0,ms=S.levels.flash||400,score=0,right=0,tail=[];
-  intro('flash','A shape flashes in the middle and a star flashes near the edge.<br><br>Say which shape you saw, then tap where the star was. It gets quicker as you get it right.','',round);
+  let ms=Math.min(700,(S.levels.flash||400)*1.4),right=0,n=0,R;const tail=[];
+  intro('flash','A shape flashes in the middle and a star flashes near the edge.<br><br>Say which shape you saw, then tap where the star was. It gets quicker as you get it right.','',()=>{
+    R=newRun(why=>{const last=tail.slice(-4),t=Math.round(last.length?last.reduce((a,b)=>a+b,0)/last.length:ms);S.levels.flash=Math.round(ms);done({g:'flash',score:R.score,note:`${right} right. Flash time around ${t} ms. ${why}`})});round()});
   function round(){
-    if(n===N){const t=Math.round(tail.slice(-4).reduce((a,b)=>a+b,0)/4);S.levels.flash=Math.round(ms);return done({g:'flash',score,note:`${right} of ${N} right. Flash time around ${t} ms.`})}
+    if(R.over())return;
     const shape=rnd(2)?'circle':'square',spot=rnd(8),used=ms;
-    screen(`${bar('Quit',`${n+1} / ${N}`)}<main><h2 class="pad" id="q">Watch the middle</h2><div class="stage" id="st"></div><div id="ans"></div></main>`);
-    on('[data-leave]',leave);
+    R.show(`<main><h2 class="pad" id="q">Watch the middle</h2><div class="stage" id="st"></div><div id="ans" class="bottom"></div></main>`);
     const st=$('#st');st.innerHTML=at([50,50],'<path d="M50 30V70M30 50H70" stroke="#b4b6dc" stroke-width="7"/>',20);
     later(()=>requestAnimationFrame(()=>{
       let h=at([50,50],SHAPE[shape],22)+at(POS[spot],STAR,17);
@@ -152,45 +173,43 @@ function flashGame(done){
         const ok=pick===shape&&+e.dataset.p===spot;
         app.querySelectorAll('[data-p]').forEach(b=>b.onclick=null);
         app.querySelector(`[data-p="${spot}"]`).classList.add('ok');if(+e.dataset.p!==spot)e.classList.add('no');
-        $('#q').textContent=ok?'Got it':pick!==shape?'The middle was a '+shape:'The star was at the pink spot';
-        if(ok){right++;score+=Math.round(100+(700-used)/2)}else oops();
-        tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.82:1.25)));n++;later(round,900);
+        /* show both right answers: the shape back in the middle and the star's spot */
+        if(!ok){st.insertAdjacentHTML('beforeend',at([50,50],SHAPE[shape],22));R.lose(st)}
+        $('#q').textContent=ok?'Got it':pick!==shape?'It was a '+shape+', star at the pink spot':'The star was at the pink spot';
+        if(ok){right++;R.score+=Math.round(100+(700-used)/2);R.hud()}
+        tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.84:1.15)));n++;later(round,ok?900:2000);
       });
     }
   }
 }
 /* ---------- Grid Echo ---------- */
 function gridGame(done){
-  const N=8;let n=0,len=(S.levels.grid||1)+2,score=0,right=0,longest=0;
-  intro('grid',()=>'Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, '+(twist('grid')?'tap them <b>backwards</b>, last one first.':'tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.'),'',round);
+  let len=Math.max(3,(S.levels.grid||1)+1),n=0,right=0,longest=0,R;
+  intro('grid',()=>'<b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back'+(twist('grid')?' <b>backwards</b>, last one first.':' in the order the banner asks. Every few rounds it switches between same order and <b>backwards</b>.'),'',()=>{
+    R=newRun(why=>{S.levels.grid=Math.max(1,len-2);done({g:'grid',score:R.score,note:`${right} patterns. Longest was ${longest}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
-    const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
+    if(R.over())return;
+    const back=twist('grid')||(n/4|0)%2===1,changed=n>0&&n%4===0&&!twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
     const want=back?[...seq].reverse():seq;let k=0;
-    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play,8);
-    play();
-    function play(){
-      screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
-      on('[data-leave]',leave);
-      const c=app.querySelectorAll('[data-c]'),dots=app.querySelectorAll('#dots i');
-      const banner=(cls,title,text)=>{const b=$('#bn');b.className='banner '+cls;b.firstChild.textContent=title;b.lastChild.textContent=text;$('#gr').className='grid '+cls};
-      banner('wait','Get ready',back?'You will tap these backwards':'You will tap these in the same order');
-      const lead=1600;
-      later(()=>banner('watch','Watch','Don’t tap yet'),lead-500);
-      seq.forEach((s,i)=>{later(()=>{c[s].classList.add('lit');dots[i].className='seen'},lead+i*800);later(()=>c[s].classList.remove('lit'),lead+i*800+550)});
-      later(()=>{banner('turn','Your turn',back?'Tap backwards: last one first':'Tap them in the same order');dots.forEach(d=>d.className='');c.forEach(b=>b.disabled=false)},lead+len*800+200);
-      on('[data-c]',e=>{
-        const i=+e.dataset.c,ok=i===want[k];
-        e.classList.add('tap');later(()=>e.classList.remove('tap'),200);
-        if(ok){dots[k].className='done';k++}
-        if(!ok||k===len){
-          c.forEach(b=>{b.onclick=null});
-          if(ok){right++;longest=Math.max(longest,len);score+=Math.round(len*100*(back?1.5:1));banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
-          else{oops();c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
-          n++;later(round,1500);
-        }
-      });
-    }
+    R.show(`<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
+    const c=app.querySelectorAll('[data-c]'),dots=app.querySelectorAll('#dots i');
+    const banner=(cls,title,text)=>{const b=$('#bn');b.className='banner '+cls;b.firstChild.textContent=title;b.lastChild.textContent=text;$('#gr').className='grid '+cls};
+    banner('wait',changed?'Now it changes':'Get ready',back?'Tap these backwards':'Tap these in the same order');
+    const lead=changed?2800:1600;
+    later(()=>banner('watch','Watch',back?'Then tap backwards':'Don’t tap yet'),lead-500);
+    seq.forEach((s,i)=>{later(()=>{c[s].classList.add('lit');dots[i].className='seen'},lead+i*800);later(()=>c[s].classList.remove('lit'),lead+i*800+550)});
+    later(()=>{banner('turn','Your turn',back?'Tap backwards: last one first':'Tap them in the same order');dots.forEach(d=>d.className='');c.forEach(b=>b.disabled=false)},lead+len*800+200);
+    on('[data-c]',e=>{
+      const i=+e.dataset.c,ok=i===want[k];
+      e.classList.add('tap');later(()=>e.classList.remove('tap'),200);
+      if(ok){dots[k].className='done';k++}
+      if(!ok||k===len){
+        c.forEach(b=>{b.onclick=null});
+        if(ok){right++;longest=Math.max(longest,len);R.score+=Math.round(len*50*(back?1.5:1));R.hud();banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
+        else{R.lose(e);c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
+        n++;later(round,1500);
+      }
+    });
   }
 }
 /* ---------- Word Weave ---------- */
@@ -199,20 +218,15 @@ const fits=(w,letters)=>{const p=[...letters];return[...w].every(ch=>{const i=p.
 function wordGame(done){
   const day=today(),[base,...rest]=W.puzzles[dayNum(day)%W.puzzles.length];
   const targets=[...rest,base];targets.forEach(w=>WORDS.add(w));
-  const replay=S.sessions.some(x=>x.g==='word'&&x.d===day);
   let letters=shuffle([...base]);while(letters.join('')===base)shuffle(letters);
-  const found=[];let picks=[],score=0,left=240,over=false,wait=0;
-  intro('word',`Each sentence is missing a word. Make it from the letters given, and it is accepted by itself.${replay?'<br><br>These are today’s words again, so this round is for practice.':''}`,
-    `<button class="alt" id="rx" aria-pressed="${S.relaxed}" style="margin-bottom:18px"></button>`,play);
-  const label=()=>{const b=$('#rx');if(b)b.textContent=S.relaxed?'Relaxed: no timer':'Timed: 4 minutes'};
-  label();on('#rx',()=>{S.relaxed=!S.relaxed;save();label()});
+  const found=[];let picks=[],over=false,wait=0,R;
+  intro('word',()=>`Each sentence is missing a word. Make it from the letters given, and it is accepted by itself.<br><br>Using every letter on something that is not a word costs a life.${playedToday('word')?'<br><br>These are today’s words again, so this round is for practice.':''}`,'',play);
   function play(){
-    const relaxed=S.relaxed;
-    screen(`<div class="word">${bar('Quit')}<p class="msg" id="q" aria-live="polite">Fill in the missing words</p><ol class="clues" id="slots"></ol><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
-    <div class="four"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></div>`);
-    on('[data-leave]',leave);
+    R=newRun(why=>end(why));
+    R.show(`<p class="msg" id="q" aria-live="polite">Fill in the missing words</p><ol class="clues" id="slots"></ol><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
+    <div class="four"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="alt" id="hint">Hint</button></div>`);
+    app.classList.add('word');
     const hints={};
-    const hud=()=>$('#hud').textContent=(relaxed?'':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  ·  ')+score+' points';
     const slots=()=>$('#slots').innerHTML=targets.map((w,n)=>{const got=found.includes(w);return`<li class="${got?'got':over?'missed':''}" data-w="${n}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</div></li>`}).join('');
     const say=t=>$('#q').textContent=t;
     const typed=()=>picks.map(i=>letters[i]).join('');
@@ -227,30 +241,31 @@ function wordGame(done){
       if(fresh&&(hidden||WORDS.has(w))){
         const longer=targets.some(t=>t!==w&&t.startsWith(w)&&!found.includes(t));
         wait=later(()=>accept(w),hidden?(longer?1200:250):1500);
-      }else if(picks.length===letters.length)wait=later(()=>{if(fresh)oops();say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
+      }else if(picks.length===letters.length)wait=later(()=>{say(fresh?w.toUpperCase()+' is not a word':'Already found');if(fresh){R.lose($('#en'));if(R.lives<=0)return R.over()}clear()},900);
     }
     function accept(w){
       if(over)return;clear();
-      found.push(w);let pts=w.length*w.length*10;if(w===base)pts+=200;score+=pts;
-      say((targets.includes(w)?'Yes! +':w.toUpperCase()+' is a bonus word +')+pts);slots();hud();
+      found.push(w);let pts=w.length*w.length*10;if(w===base)pts+=200;R.score+=pts;
+      say((targets.includes(w)?'Yes! +':w.toUpperCase()+' is a bonus word +')+pts);slots();R.hud();
       const el=app.querySelector(`[data-w="${targets.indexOf(w)}"]`);if(el)el.scrollIntoView({block:'nearest'});
-      if(targets.every(t=>found.includes(t))){score+=relaxed?0:left*2;end()}
-    }
-    function end(){
-      if(over)return;over=true;stop();
-      const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
-      slots();say('The missing words:');$('#tiles').remove();$('#en').remove();$('.four').remove();
-      $('.word').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
-      on('#cont',()=>done({g:'word',score,replay,note:`${hit} of ${targets.length} words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}${replay?' Practice round.':''}`}));
-      auto('#cont',12);
+      if(targets.every(t=>found.includes(t)))R.end('All the words found.');
     }
     on('#sh',()=>{shuffle(letters);clear()});
     on('#del',()=>{picks.pop();tiles();check()});
-    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;score=Math.max(0,score-20);say('A letter for 20 points');slots();hud();app.querySelector(`[data-w="${targets.indexOf(w)}"]`).scrollIntoView({block:'nearest'})});
-    on('#fin',end);
+    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;R.score=Math.max(0,R.score-20);say('A letter for 20 points');slots();R.hud();app.querySelector(`[data-w="${targets.indexOf(w)}"]`).scrollIntoView({block:'nearest'})});
     document.onkeydown=e=>{if(over)return;if(e.key==='Backspace'){picks.pop();tiles();check()}else{const i=letters.findIndex((c,j)=>c===e.key.toLowerCase()&&!picks.includes(j));if(i>=0)pick(i)}};
-    slots();tiles();hud();
-    if(!relaxed){const tick=()=>{if(over)return;if(!document.hidden)left--;hud();left>0?later(tick,1000):end()};later(tick,1000)}
+    slots();tiles();
+    /* in the daily workout the puzzle gets two minutes */
+    if(capped){const tick=()=>{if(over)return;const n=R.left();if(n<=30)say(n+' seconds left');n>0?later(tick,1000):R.end('That is your two minutes.')};later(tick,1000)}
+  }
+  function end(why){
+    if(over)return;over=true;cancel(wait);live=null;
+    const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
+    $('#slots').innerHTML=targets.map(w=>`<li class="${found.includes(w)?'got':'missed'}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map(ch=>`<i>${ch.toUpperCase()}</i>`).join('')}</div></li>`).join('');
+    $('#q').textContent=hit===targets.length?'All found':'The missing words:';$('#tiles').remove();$('#en').remove();$('.four').remove();$('[data-fin]').remove();
+    app.insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
+    on('#cont',()=>done({g:'word',score:R.score,note:`${hit} of ${targets.length} words, ${bonus} bonus. ${why}`}));
+    auto('#cont',12);
   }
 }
 reg('flash','Flash Field',0,flashGame);reg('grid','Grid Echo',1,gridGame);reg('word','Word Weave',3,wordGame);
@@ -258,61 +273,62 @@ reg('flash','Flash Field',0,flashGame);reg('grid','Grid Echo',1,gridGame);reg('w
 const pickOne=a=>a[rnd(a.length)];
 const sample=(a,n)=>shuffle([...a]).slice(0,n);
 const svg=(inner,w=100,h=100,px)=>`<svg viewBox="0 0 ${w} ${h}" width="${px||w}" aria-hidden="true">${inner}</svg>`;
-/* make(level,i) -> {q, stage, options:[html], answer:index, cols, show:{html,ms,q}, limit} */
+/* make(level,i) -> {q, stage, options:[html], answer:index, cols, show:{html,ms,q}, limit, why, tip}
+   A level goes up after two right in a row. Past level 10, time limits keep shrinking, so a run always ends. */
 function quiz(id,done,cfg){
-  const N=cfg.rounds||10;let n=0,lvl=S.levels[id]||1,score=0,right=0,streak=0,clock=cfg.seconds||0,over=false;
-  /* the clock has its own timer so a new question does not cancel it */
-  let ct=0,paused=false;
-  const tick=()=>{if(over||!$('.qz[data-id="'+id+'"]'))return;if(!document.hidden&&!paused)clock--;if(clock<=0)return finish();hud();ct=setTimeout(tick,1000)};
-  const start=()=>{if(clock)ct=setTimeout(tick,1000);next()};
-  const hud=()=>{const h=$('#hud');if(h)h.textContent=cfg.seconds?`${clock}s  ·  ${score}`:`${n+1} of ${N}`};
-  function finish(){if(over)return;over=true;clearTimeout(ct);S.levels[id]=lvl;done({g:id,score,note:`${right} of ${n} right. Level ${lvl}.`})}
+  let n=0,lvl=warm(id),right=0,streak=0,R;
+  const finish=why=>{S.levels[id]=lvl;done({g:id,score:R.score,note:`${right} right. Level ${lvl}. ${why}`})};
   function next(){
-    if(over)return;if(!cfg.seconds&&n===N)return finish();
+    if(R.over())return;
     const r=cfg.make(lvl,n);
-    screen(`<div class="qz" data-id="${id}">${bar('Quit')}<p class="q" id="q"></p><p class="fb" id="fb" aria-live="polite"></p><div class="st" id="st"></div><div class="opts" id="opts"></div></div>`);
-    on('[data-leave]',()=>{over=true;clearTimeout(ct);leave()});hud();
+    R.show(`<div class="qz${cfg.cross?' cross':''}"><p class="q" id="q"></p><p class="fb" id="fb" aria-live="polite"></p><div class="st" id="st"></div><div id="how"></div><div class="opts" id="opts"></div></div>`);
     if(r.show){$('#q').textContent=r.show.q||'Remember this';$('#st').innerHTML=r.show.html;later(ask,r.show.ms)}else ask();
     function ask(){
       $('#q').innerHTML=r.q;$('#st').innerHTML=r.stage||'';
       const o=$('#opts');o.style.gridTemplateColumns=`repeat(${r.cols||2},minmax(0,1fr))`;
       o.innerHTML=r.options.map((h,i)=>`<button data-o="${i}">${h}</button>`).join('');
-      const t0=Date.now();let answered=false;
+      const limit=r.limit&&Math.max(900,r.limit*Math.pow(.97,Math.max(0,right-18)));
+      if(limit)$('#q').insertAdjacentHTML('beforebegin',`<div class="clock"><i style="animation-duration:${limit}ms"></i></div>`);
+      const t0=Date.now();let answered=false,timer;
       const answer=i=>{
-        if(answered)return;answered=true;
-        const ok=i===r.answer;
-        const b=o.children;if(b[r.answer])b[r.answer].classList.add('ok');if(!ok&&b[i])b[i].classList.add('no');
-        if(ok){right++;streak++;score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}}
-        else{oops();streak=0;lvl=Math.max(1,lvl-1)}
-        $('#fb').textContent=ok?'Right':r.why||'Not this time';n++;
-        if(!ok&&r.tip){ /* wait while they read; the clock stops too */
-          paused=true;o.insertAdjacentHTML('afterend',`<div class="how">${r.tip}<button class="cta" id="nxt">Got it</button></div>`);
-          on('#nxt',()=>{paused=false;next()});auto('#nxt',12);$('#nxt').scrollIntoView({block:'nearest'});return}
-        later(next,ok?(cfg.seconds?300:700):(cfg.seconds?900:1500));
+        if(answered)return;answered=true;cancel(timer);
+        const ok=i===r.answer,b=o.children,clock=$('.clock i');if(clock)clock.style.animationPlayState='paused';
+        if(b[r.answer])b[r.answer].classList.add('ok');
+        n++;
+        if(ok){right++;streak++;R.score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));R.hud();if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}
+          $('#fb').textContent='Right';return later(next,limit?350:600)}
+        streak=0;lvl=Math.max(1,lvl-1);
+        if(b[i])b[i].classList.add('no');
+        R.lose(b[i]||b[r.answer]);$('#fb').classList.add('bad');
+        $('#fb').textContent=(i<0?'Out of time. ':'')+(r.why||'The right one is highlighted');
+        if(r.tip){ /* wait while they read */
+          $('#how').innerHTML=`<div class="how">${r.tip}<button class="cta" id="nxt">${R.lives?'Got it':'See score'}</button></div>`;
+          on('#nxt',next);auto('#nxt',15);$('#nxt').scrollIntoView({block:'nearest'});return}
+        later(next,1800);
       };
       on('[data-o]',e=>answer(+e.dataset.o));
-      if(r.limit)later(()=>answer(r.auto??-1),r.limit);
+      if(limit)timer=later(()=>answer(r.auto??-1),limit);
     }
   }
-  intro(id,cfg.text,'',start);
+  intro(id,cfg.text,'',()=>{R=newRun(finish);next()});
 }
 const q=(id,name,skill,cfg)=>reg(id,name,skill,done=>quiz(id,done,cfg));
 /* ---------- speed, attention and memory ---------- */
 const PK='#ff4f9f',BL='#7f9bff',WH='#f4f2ff',YE='#ffd84a',NV='#0c0d1f';
 const fishP='<path d="M8 50C24 24 56 24 74 50C56 76 24 76 8 50Z"/><path d="M70 50L94 30V70Z"/><circle cx="24" cy="44" r="6" fill="#0c0d1f"/>';
-q('odd','Odd Spot',0,{rounds:10,text:'One fish is swimming the other way. Tap it as fast as you can.',make:l=>{
+q('odd','Odd Spot',0,{text:'One fish is swimming the other way. Tap it as fast as you can.',make:l=>{
   const n=Math.min(36,12+l*3),a=rnd(n),dir=rnd(2);
   return{q:'Find the odd one out',cols:l<5?4:6,answer:a,limit:Math.max(3500,9000-l*550),why:'It was the highlighted one',
     options:[...Array(n)].map((_,i)=>`<svg viewBox="0 0 100 100" style="transform:scaleX(${(i===a)!==!!dir?-1:1}) rotate(${rnd(17)-8+(twist('odd')?180:0)}deg)" fill="${[PK,BL,WH][l>3?rnd(3):0]}">${fishP}</svg>`)}}});
 reg('firefly','Firefly Trail',0,done=>{
-  const N=6;let n=0,lvl=S.levels.firefly||1,score=0,right=0;
-  intro('firefly','Some fireflies glow at the start. Keep your eyes on them while they all move, then tap the ones that glowed.','',round);
+  let lvl=warm('firefly'),right=0,R;
+  intro('firefly','Some fireflies glow at the start. Keep your eyes on them while they all move, then tap the ones that glowed.','',()=>{
+    R=newRun(why=>{S.levels.firefly=lvl;done({g:'firefly',score:R.score,note:`${right} rounds perfect. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.firefly=lvl;return done({g:'firefly',score,note:`${right} of ${N} rounds perfect. Level ${lvl}.`})}
+    if(R.over())return;
     const k=Math.min(5,2+(lvl>2)+(lvl>5)),total=Math.min(12,7+(lvl>>1)),speed=12+lvl*3;
     const f=[...Array(total)].map((_,i)=>({x:12+(i%4)*25+rnd(6),y:14+(i/4|0)*30+rnd(8),a:Math.random()*7}));
-    screen(`${bar('Quit',`${n+1} of ${N}`)}<main><h2 class="pad" id="q">Watch the glowing ones</h2><div class="stage" id="st">${f.map((_,i)=>`<button class="spot" data-f="${i}" aria-label="Firefly ${i+1}" disabled></button>`).join('')}</div></main>`);
-    on('[data-leave]',leave);
+    R.show(`<main><h2 class="pad" id="q">Watch the glowing ones</h2><div class="stage" id="st">${f.map((_,i)=>`<button class="spot" data-f="${i}" aria-label="Firefly ${i+1}" disabled></button>`).join('')}</div></main>`);
     const els=[...app.querySelectorAll('[data-f]')];
     const place=()=>f.forEach((o,i)=>{els[i].style.left=o.x+'%';els[i].style.top=o.y+'%';els[i].style.width='13%'});
     els.forEach((e,i)=>{e.style.background=YE;if(i<k){e.style.background=PK;e.style.borderColor=WH}});place();
@@ -325,37 +341,39 @@ reg('firefly','Firefly Trail',0,done=>{
         f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});apart();place();
         if(gone<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
       requestAnimationFrame(step)},2000);
-    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else oops();
-      if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});score+=hit*(40+lvl*10);
-        if(hit===k){right++;score+=100;lvl=Math.min(10,lvl+1);$('#q').textContent='All of them'}else{lvl=Math.max(1,lvl-1);$('#q').textContent=`${hit} of ${k}`}n++;later(round,1500)}});
+    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else e.style.borderStyle='dashed';
+      if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});R.score+=hit*(40+lvl*10);
+        if(hit===k){right++;R.score+=100;lvl=Math.min(10,lvl+1);R.hud();$('#q').textContent='All of them'}else{lvl=Math.max(1,lvl-1);R.lose($('#st'));$('#q').textContent=`${hit} of ${k}. The white rings were yours`}later(round,hit===k?1200:2400)}});
   }
 });
 reg('hold','Hold Fire',0,done=>{
-  const N=30;let n=0,score=0,hits=0,slips=0,times=[];
-  intro('hold',`Tap the big pad for every shape, as fast as you can.<br><br>But when you see the <b>${twist('hold')?'circle':'square'}</b>, hold back.`,'',()=>{
-    screen(`${bar('Quit',`1 of ${N}`)}<main><p class="q">Tap, unless it is a ${twist('hold')?'circle':'square'}</p><div class="st" id="st" style="min-height:190px"></div><p class="fb" id="fb" style="text-align:center"></p><div class="pad" style="margin-top:auto"><button class="cta" id="tap" style="min-height:150px">Tap</button></div></main>`);
-    on('[data-leave]',leave);let live=null;
-    $('#tap').onpointerdown=()=>{if(!live||live.tapped)return;live.tapped=true;const ms=Date.now()-live.t;if(live.stop){slips++;oops();$('#fb').textContent=twist('hold')?'That was a circle':'That was a square'}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
+  let n=0,hits=0,slips=0,times=[],R;
+  intro('hold',()=>`Tap the big pad for every shape, as fast as you can.<br><br>But when you see the <b>${twist('hold')?'circle':'square'}</b>, hold back.`,'',()=>{
+    R=newRun(why=>{const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):0;done({g:'hold',score:R.score,note:`${hits} quick taps, ${slips} slips. Average ${avg} ms. ${why}`})});
+    R.show(`<main><p class="q">Tap, unless it is a ${twist('hold')?'circle':'square'}</p><div class="st" id="st" style="min-height:190px"></div><p class="fb" id="fb" style="text-align:center"></p><div class="pad" style="margin-top:auto"><button class="cta" id="tap" style="min-height:150px">Tap</button></div></main>`);
+    let live_=null;
+    const miss=t=>{R.lose($('#st'));$('#fb').textContent=t};
+    $('#tap').onpointerdown=()=>{if(!live_||live_.tapped)return;live_.tapped=true;const ms=Date.now()-live_.t;if(live_.stop){slips++;miss(twist('hold')?'That was a circle':'That was a square')}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
     later(show,900);
     function show(){
-      if(n===N){const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):0;return done({g:'hold',score:Math.max(0,score),note:`${hits} quick taps, ${slips} slips. Average ${avg} ms.`})}
-      $('#hud').textContent=`${n+1} of ${N}`;const stop=Math.random()<.22,sq=`<rect x="15" y="15" width="70" height="70" fill="${WH}"/>`,ci=`<circle cx="50" cy="50" r="38" fill="${PK}"/>`,bad=twist('hold')?ci:sq,good=twist('hold')?sq:ci;
-      live={t:Date.now(),stop,tapped:false};
+      if(R.over())return;
+      const stop=Math.random()<.22,sq=`<rect x="15" y="15" width="70" height="70" fill="${WH}"/>`,ci=`<circle cx="50" cy="50" r="38" fill="${PK}"/>`,bad=twist('hold')?ci:sq,good=twist('hold')?sq:ci;
+      live_={t:Date.now(),stop,tapped:false};
       $('#st').innerHTML=svg(stop?bad:pickOne([good,`<path d="M50 10L90 85H10Z" fill="${BL}"/>`,`<path d="M50 8L92 50L50 92L8 50Z" fill="${YE}"/>`]),100,100,180);
-      later(()=>{const r=live;live=null;if(r.stop){if(!r.tapped){score+=60;$('#fb').textContent='Well held'}else score-=80}else if(r.tapped){hits++;score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else{oops();$('#fb').textContent='Too slow'}
-        n++;$('#st').innerHTML='';later(show,250+rnd(400))},Math.max(500,900-n*10));
+      later(()=>{const r=live_;live_=null;if(r.stop){if(!r.tapped){R.score+=60;$('#fb').textContent='Well held'}}else if(r.tapped){hits++;R.score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else miss('Too slow');
+        R.hud();n++;$('#st').innerHTML='';later(show,250+rnd(400))},Math.max(420,900-n*7));
     }
   });
 });
 const SYM=['<circle cx="50" cy="50" r="30"/>','<rect x="22" y="22" width="56" height="56"/>','<path d="M50 16L86 80H14Z"/>','<path d="M50 12L88 50L50 88L12 50Z"/>','<path d="M36 14h28v22h22v28H64v22H36V64H14V36h22Z"/>','<path d="M50 10l10 28 30 2-23 19 8 30-25-17-25 17 8-30-23-19 30-2z"/>'];
 let codeKey=[];
-q('code','Code Match',0,{seconds:60,text:'A key shows which number goes with each shape. Match as many as you can in 60 seconds.',make:(l,i)=>{
+q('code','Code Match',0,{text:'A key shows which number goes with each shape. Find the shape in the key and tap its number before the bar runs out.',make:(l,i)=>{
   if(!i)codeKey=sample([1,2,3,4,5,6,7,8,9],6);
   const k=Math.min(6,4+(l>2)+(l>4)),s=rnd(k);
-  return{q:'Which number?',cols:3,answer:s,stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
+  return{q:'Which number?',cols:3,answer:s,limit:Math.max(2200,7000-l*450),stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
 /* memory */
 let trail=[];
-q('back','Step Back',1,{rounds:24,text:'Shapes appear one at a time. Say if each one matches the shape a few steps back. It starts at two steps.',make:(l,i)=>{
+q('back','Step Back',1,{text:'Shapes appear one at a time. Is this one the same as the shape 2 before it? Tap Same or Different. As you improve, it looks further back.',make:(l,i)=>{
   if(!i)trail=[];
   const n=l<4?2:l<7?3:4;
   while(trail.length<n)trail.push(rnd(6));
@@ -368,66 +386,79 @@ q('back','Step Back',1,{rounds:24,text:'Shapes appear one at a time. Say if each
 const NAMES='Aroha Ben Chloe Dev Ella Finn Grace Hemi Isla Jack Kiri Liam Mia Nikau Olive Priya Quinn Ravi Sofia Tane Uma Vince Wiremu Zara Mason Leilani Oscar Ruby'.split(' ');
 const face=f=>svg(`<circle cx="50" cy="54" r="36" fill="${f[0]}"/>${['<path d="M14 50C10 6 90 6 86 50C70 24 30 24 14 50Z"/>','<path d="M16 56V30Q50 -4 84 30V56L74 30H26Z"/>','<circle cx="28" cy="24" r="15"/><circle cx="50" cy="17" r="16"/><circle cx="72" cy="24" r="15"/>','<path d="M20 34Q50 -10 80 34Z"/><rect x="14" y="30" width="72" height="8"/>'][f[1]].replace(/\/>/g,` fill="${f[2]}"/>`)}<circle cx="38" cy="50" r="4" fill="${NV}"/><circle cx="62" cy="50" r="4" fill="${NV}"/>${f[3]?`<g fill="none" stroke="${NV}" stroke-width="3"><circle cx="38" cy="50" r="10"/><circle cx="62" cy="50" r="10"/><path d="M48 50h4"/></g>`:''}<path d="${['M36 68Q50 82 64 68','M38 72H62','M40 74Q50 66 60 74'][f[4]]}" fill="none" stroke="${NV}" stroke-width="4"/>`,100,100,120);
 reg('face','Name That Face',1,done=>{
-  let lvl=S.levels.face||1,score=0,right=0,n=0;
-  const k=Math.min(8,3+(lvl>>1)),names=sample(NAMES,k);
-  const looks=new Set();while(looks.size<k)looks.add([rnd(4),rnd(4),rnd(4),rnd(2),rnd(3)].join());
-  const faces=[...looks].map(x=>{const[s,h,c,g,m]=x.split(',').map(Number);return[['#f2c9a0','#d99a6c','#a86d45','#f7dcc0'][s],h,[PK,BL,YE,WH][c],g,m]});
-  const order=shuffle([...Array(k).keys()]);
-  intro('face',`Meet ${k} people and learn their names. Then put a name to each face.`,'',learn);
-  function learn(){
-    let i=0;const next=()=>{if(i===k)return ask();screen(`${bar('Quit',`${i+1} of ${k}`)}<main><div class="center">${face(faces[i])}<h1 style="margin-top:14px">${names[i]}</h1></div></main>`);on('[data-leave]',leave);i++;later(next,2600)};next();
-  }
-  function ask(){
-    if(n===k){S.levels.face=Math.max(1,Math.min(10,lvl+(right===k?1:right<k/2?-1:0)));return done({g:'face',score,note:`${right} of ${k} names.`})}
-    const who=order[n],opts=shuffle([who,...sample([...Array(k).keys()].filter(x=>x!==who),Math.min(3,k-1))]);
-    screen(`${bar('Quit',`${n+1} of ${k}`)}<main><p class="q">Who is this?</p><p class="fb" id="fb"></p><div class="st">${face(faces[who])}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o="${o}">${names[o]}</button>`).join('')}</div></main>`);
-    on('[data-leave]',leave);
-    on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');if(!ok){oops();e.classList.add('no')}else{right++;score+=150+k*20}$('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1500)});
+  let lvl=warm('face'),right=0,R;
+  const HAIR=[PK,BL,YE,WH];
+  intro('face','Meet some people and learn their names. Then put a name to each face. Each group is bigger than the last.','',()=>{
+    R=newRun(why=>{S.levels.face=lvl;done({g:'face',score:R.score,note:`${right} names right. ${why}`})});group()});
+  function group(){
+    if(R.over())return;
+    const k=Math.min(8,3+(lvl>>1)),names=sample(NAMES,k);
+    /* no two share both hair style and colour, so every face differs at a glance */
+    const looks=sample([...Array(16).keys()],k);
+    const faces=looks.map((x,i)=>[['#f2c9a0','#d99a6c','#a86d45','#f7dcc0'][(i+rnd(2))%4],x%4,HAIR[x/4|0],i%3===0?1:0,rnd(3)]);
+    const order=shuffle([...Array(k).keys()]);let i=0,n=0,clean=true;
+    const meet=()=>{if(i===k)return ask();R.show(`<main><div class="center">${face(faces[i])}<h1 style="margin-top:14px">${names[i]}</h1><p class="msg">${i+1} of ${k}</p></div></main>`);i++;later(meet,2600)};
+    function ask(){
+      if(R.lives<=0)return R.over();
+      if(n===k){lvl=Math.max(1,Math.min(10,lvl+(clean?2:0)));return group()}
+      const who=order[n],opts=shuffle([who,...sample([...Array(k).keys()].filter(x=>x!==who),Math.min(3,k-1))]);
+      R.show(`<div class="qz"><p class="q">Who is this?</p><p class="fb" id="fb"></p><div class="st">${face(faces[who])}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o="${o}">${names[o]}</button>`).join('')}</div></div>`);
+      on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');
+        if(!ok){clean=false;e.classList.add('no');R.lose(e)}else{right++;R.score+=150+k*20;R.hud()}
+        $('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1800)});
+    }
+    meet();
   }
 });
 const ITEMS='milk bread eggs apples rice cheese butter carrots onions coffee honey bananas yoghurt chicken pasta lemons soap flour tomatoes potatoes juice jam tuna beans oats pears garlic sugar salt peas'.split(' ');
 reg('shop','Shopping Run',1,done=>{
-  let lvl=S.levels.shop||1;const k=Math.min(12,4+lvl),all=sample(ITEMS,k*2),list=all.slice(0,k);
-  intro('shop',`Memorise a shopping list of ${k} things. You will do a few sums, then pick the list out again.`,'',()=>{
-    screen(`${bar('Quit')}<main><p class="q">Your list</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li>${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
-    on('[data-leave]',leave);let gone=false;const next=()=>{if(!gone){gone=true;sums(0)}};on('#go',next);later(next,k*3000);
-  });
-  function sums(i){
-    if(i===4)return choose();
-    const a=3+rnd(15),b=2+rnd(12),r=a+b,opts=shuffle([r,r+1+rnd(3),r-1-rnd(3),r+10]);
-    screen(`${bar('Quit')}<main><p class="q">A quick detour</p><div class="st huge">${a} + ${b}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o>${o}</button>`).join('')}</div></main>`);
-    on('[data-leave]',leave);on('[data-o]',()=>sums(i+1));
-  }
-  function choose(){
-    const chosen=new Set();
-    screen(`${bar('Quit')}<main><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" style="font-size:16px;min-height:52px">${x}</button>`).join('')}</div></main>`);
-    on('[data-leave]',leave);
-    on('[data-i]',e=>{const x=e.dataset.i;if(chosen.has(x))chosen.delete(x);else if(chosen.size<k)chosen.add(x);e.classList.toggle('ok',chosen.has(x));$('#fb').textContent=chosen.size<k?`Pick ${k-chosen.size} more`:'';
-      if(chosen.size===k){app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;const on_=list.includes(b.dataset.i);if(chosen.has(b.dataset.i)&&!on_){b.classList.remove('ok');b.classList.add('no')}else if(on_&&!chosen.has(b.dataset.i))b.style.borderColor=PK});
-        const hit=list.filter(x=>chosen.has(x)).length;S.levels.shop=Math.max(1,Math.min(8,lvl+(hit===k?1:hit<k*.6?-1:0)));$('#fb').textContent=`${hit} of ${k}`;if(hit<k)oops();later(()=>done({g:'shop',score:hit*100+(hit===k?200:0),note:`${hit} of ${k} items.`}),2200)}});
+  let lvl=warm('shop'),right=0,R;
+  intro('shop','Memorise a shopping list. Do a few sums, then pick the list out again. Each list is longer than the last, and every wrong pick costs a life.','',()=>{
+    R=newRun(why=>{S.levels.shop=lvl;done({g:'shop',score:R.score,note:`${right} items remembered. ${why}`})});trip()});
+  function trip(){
+    if(R.over())return;
+    const k=Math.min(12,4+lvl),all=sample(ITEMS,Math.min(ITEMS.length,k*2)),list=all.slice(0,k);let gone=false;
+    R.show(`<main><p class="q">Your list: ${k} things</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li>${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
+    const next=()=>{if(!gone){gone=true;sums(0)}};on('#go',next);later(next,k*3000);
+    function sums(i){
+      if(i===3)return choose();
+      const a=3+rnd(15),b=2+rnd(12),r=a+b,opts=shuffle([r,r+1+rnd(3),r-1-rnd(3),r+10]);
+      R.show(`<div class="qz"><p class="q">A quick detour</p><div class="st huge">${a} + ${b}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o>${o}</button>`).join('')}</div></div>`);
+      on('[data-o]',()=>sums(i+1));
+    }
+    function choose(){
+      let picked=0,hit=0;
+      R.show(`<div class="qz"><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" style="font-size:16px;min-height:52px">${x}</button>`).join('')}</div></div>`);
+      const over=()=>{app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;if(list.includes(b.dataset.i)&&!b.classList.contains('ok')){b.classList.add('missed');b.textContent='+ '+b.dataset.i}});
+        const clean=hit===k;if(clean){R.score+=200;lvl=Math.min(8,lvl+1);R.hud()}$('#fb').textContent=clean?'All of them':`${hit} of ${k}. The dashed ones were missed`;later(trip,clean?1400:3000)};
+      on('[data-i]',e=>{const x=e.dataset.i;e.onclick=null;picked++;
+        if(list.includes(x)){e.classList.add('ok');e.textContent='✓ '+x;hit++;right++;R.score+=100;R.hud()}else{e.classList.add('no');e.textContent='✕ '+x;R.lose(e)}
+        $('#fb').textContent=picked<k?`Pick ${k-picked} more`:'';if(picked===k||R.lives<=0)over()});
+    }
   }
 });
 let ac;
 const tone=(f,ms=350)=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}};
 reg('sound','Sound Steps',1,done=>{
-  const pads=[[PK,262],[BL,330],[YE,392],[WH,523]],seq=[rnd(4),rnd(4)];let k=0;
-  intro('sound',()=>'Four pads play a tune that grows by one note each time. Play it '+(twist('sound')?'<b>backwards</b>, last note first':'back')+'. The pads light up, so it works on silent too.','',round);
-  function round(){
-    seq.push(rnd(4));k=0;
-    screen(`${bar('Quit',`${seq.length} notes`)}<main><div class="banner watch" id="bn"><strong>Listen</strong><span>Watch the pads</span></div><div class="grid" style="grid-template-columns:1fr 1fr">${pads.map((p,i)=>`<button data-p="${i}" aria-label="Pad ${i+1}" style="background:${p[0]};opacity:.28" disabled></button>`).join('')}</div></main>`);
-    on('[data-leave]',leave);
+  const pads=[[PK,262],[BL,330],[YE,392],[WH,523]],seq=[rnd(4),rnd(4)];let k=0,best=0,R;
+  intro('sound',()=>'Four pads play a tune that grows by one note each time. Play it '+(twist('sound')?'<b>backwards</b>, last note first':'back')+'. The pads light up, so it works on silent too. After a slip the same tune plays again.','',()=>{
+    R=newRun(why=>done({g:'sound',score:R.score,note:`You played back ${best} notes. ${why}`}));round(true)});
+  function round(grow){
+    if(R.over())return;
+    if(grow)seq.push(rnd(4));k=0;
+    R.show(`<main><div class="banner watch" id="bn"><strong>Listen</strong><span>Watch the pads</span></div><div class="grid" style="grid-template-columns:1fr 1fr">${pads.map((p,i)=>`<button data-p="${i}" aria-label="Pad ${i+1}" style="background:${p[0]};opacity:.28" disabled></button>`).join('')}</div><p class="msg" style="text-align:center">${seq.length} notes</p></main>`);
     const b=app.querySelectorAll('[data-p]'),flash=i=>{b[i].style.opacity=1;tone(pads[i][1]);later(()=>b[i].style.opacity=.28,300)};
     seq.forEach((n,j)=>later(()=>flash(n),800+j*550));
     later(()=>{$('#bn').className='banner turn';$('#bn').innerHTML=`<strong>Your turn</strong><span>${twist('sound')?'Play it backwards':'Play it back'}</span>`;b.forEach(x=>x.disabled=false)},800+seq.length*550);
     on('[data-p]',e=>{const i=+e.dataset.p;flash(i);
-      if(i!==seq[twist('sound')?seq.length-1-k:k]){oops();b.forEach(x=>x.onclick=null);const best=seq.length-1;$('#bn').innerHTML='<strong>End of the tune</strong><span></span>';return later(()=>done({g:'sound',score:best<3?0:best*best*20,note:`You played back ${best<3?0:best} notes.`}),1400)}
-      if(++k===seq.length){b.forEach(x=>x.disabled=true);if(seq.length===20)return done({g:'sound',score:8000,note:'All 20 notes.'});later(round,900)}});
+      if(i!==seq[twist('sound')?seq.length-1-k:k]){R.lose(e);b.forEach(x=>x.onclick=null);$('#bn').className='banner wait';$('#bn').innerHTML=`<strong>Not quite</strong><span>${R.lives?'Listen again':''}</span>`;return later(()=>round(false),1500)}
+      if(++k===seq.length){b.forEach(x=>x.disabled=true);best=seq.length;R.score+=seq.length*40;R.hud();if(seq.length===20)return R.end('All 20 notes.');later(()=>round(true),900)}});
   }
 });
 /* ---------- flexibility ---------- */
 const SHP={circle:c=>`<circle cx="50" cy="50" r="36" fill="${c}"/>`,square:c=>`<rect x="16" y="16" width="68" height="68" fill="${c}"/>`,triangle:c=>`<path d="M50 10L92 84H8Z" fill="${c}"/>`};
 let rule=0;
-q('lane','Switch Lane',2,{rounds:20,text:'Send each card left or right. The banner says whether to sort by <b>shape</b> or by <b>colour</b>, and it keeps changing.',make:(l,i)=>{
+q('lane','Switch Lane',2,{text:'Tap the box that matches the card. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
   if(!i)rule=0;else if(Math.random()<.15+l*.04)rule^=1;
   const shape=rnd(2),col=rnd(2),sw=twist('lane'),ans=(rule?col:shape)^sw;
   return{q:rule?'Sort by COLOUR':'Sort by SHAPE',answer:ans,limit:Math.max(1600,4200-l*260),why:rule?'This one was about colour':'This one was about shape',
@@ -435,23 +466,23 @@ q('lane','Switch Lane',2,{rounds:20,text:'Send each card left or right. The bann
     options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70),svg(SHP.circle(PK),100,100,70)])}}});
 const INK=[['BLUE',BL],['PINK',PK],['YELLOW',YE],['WHITE',WH]];
 let inkWord=false;
-q('ink','Ink Clash',2,{seconds:60,text:'Name the <b>ink colour</b>, not the word. Later the rule flips when the word sits in a box: then name the word.',make:(l,i)=>{
+q('ink','Ink Clash',2,{text:'Tap the <b>colour of the letters</b>, not the word. Later, if the word has a box around it, tap what the word says.',make:(l,i)=>{
   const w=rnd(4),c=Math.random()<.25?w:(w+1+rnd(3))%4,box=(l>2||twist('ink'))&&Math.random()<.3;
-  return{q:box?'Boxed: name the WORD':'Name the INK',answer:box?w:c,stage:`<div class="huge" style="color:${INK[c][1]};${box?`border:4px solid ${WH}`:''}">${INK[w][0]}</div>`,options:INK.map(x=>x[0][0]+x[0].slice(1).toLowerCase())}}});
+  return{q:box?'Boxed: name the WORD':'Name the INK',answer:box?w:c,limit:Math.max(1700,5000-l*320),stage:`<div class="huge" style="color:${INK[c][1]};${box?`border:4px solid ${WH}`:''}">${INK[w][0]}</div>`,options:INK.map(x=>x[0][0]+x[0].slice(1).toLowerCase())}}});
 const arrow=(d,c)=>svg(`<path d="M50 6L90 50H66V94H34V50H10Z" fill="${c}" transform="rotate(${d*90} 50 50)"/>`,100,100,150);
-q('opp','Opposite Day',2,{seconds:60,text:()=>'Tap the way the arrow points.<br><br>But when the arrow is <b>'+(twist('opp')?'blue':'pink')+'</b>, tap the opposite way.',make:l=>{
+q('opp','Opposite Day',2,{cross:true,text:()=>'Tap the way the arrow points.<br><br>But when the arrow is <b>'+(twist('opp')?'blue':'pink')+'</b>, tap the opposite way.',make:l=>{
   const d=rnd(4),flip=Math.random()<Math.min(.5,.25+l*.04);
-  const sw=twist('opp');return{q:flip?(sw?'Blue':'Pink')+': go opposite':(sw?'Pink':'Blue')+': go with it',cols:2,answer:flip?(d+2)%4:d,stage:arrow(d,flip!==sw?PK:BL),options:['Up','Right','Down','Left']}}});
-q('two','Two Minds',2,{rounds:20,text:'Each card has a letter and a number. When it is at the <b>top</b>, judge the letter. When it is at the <b>bottom</b>, judge the number.',make:l=>{
+  const sw=twist('opp');return{q:flip?(sw?'Blue':'Pink')+': go opposite':(sw?'Pink':'Blue')+': go with it',cols:3,limit:Math.max(1300,4000-l*260),answer:flip?(d+2)%4:d,stage:arrow(d,flip!==sw?PK:BL),options:['Up','Right','Down','Left']}}});
+q('two','Two Minds',2,{text:'A card with a letter and a number lands in one of two places. In the <b>top</b> place, ask: is the letter a vowel? In the <b>bottom</b> place, ask: is the number even? Tap Yes or No.',make:l=>{
   const top=rnd(2),L=pickOne([...'AEIUBDGKMR']),N=2+rnd(8),vowel='AEIOU'.includes(L),even=N%2===0;
-  const card=`<div class="huge" style="background:var(--panel)">${L}${N}</div>`,gap='<div style="height:100px"></div>';
-  return{q:top?'Is the letter a vowel?':'Is the number even?',answer:(top?vowel:even)?0:1,limit:Math.max(1800,5000-l*300),stage:top?card+gap:gap+card,options:['Yes','No']}}});
+  const slot=(on,label)=>`<div class="slot2${on?' on':''}"><small>${label}</small><b>${on?L+N:''}</b></div>`;
+  return{q:'Yes or no?',why:top?`Top card: ${L} is ${vowel?'':'not '}a vowel`:`Bottom card: ${N} is ${even?'even':'odd'}`,answer:(top?vowel:even)?0:1,limit:Math.max(1600,5000-l*300),stage:slot(top,'Vowel?')+slot(!top,'Even?'),options:['Yes','No']}}});
 /* ---------- language ---------- */
 const LINKS='sun:flower,light,burn|book:case,worm,mark|fire:work,place,man|foot:ball,print,step|rain:bow,coat,drop|snow:man,flake,board|hand:shake,writing,some|tooth:brush,paste,pick|water:fall,melon,proof|moon:light,walk,beam|horse:shoe,power,back|key:board,hole,ring|bed:room,time,rock|butter:fly,milk,scotch|cup:cake,board,hook|door:step,bell,mat|eye:lid,brow,sight|grass:hopper,land,roots|head:ache,line,light|jelly:fish,bean,roll|life:boat,guard,style|news:paper,letter,room|pan:cake,handle,fried|sea:shell,side,weed|star:fish,dust,board|tea:pot,spoon,cup|air:port,line,craft|back:yard,pack,bone|black:bird,board,mail|birth:day,place,mark|class:room,mate,work|day:dream,light,break|earth:quake,worm,bound|pine:apple,cone,wood|hair:brush,cut,pin|home:work,sick,town|ink:well,blot,stain|land:mark,slide,lord|night:fall,mare,gown|play:ground,mate,time|road:side,block,work|sand:paper,castle,box|ship:wreck,yard,mate|side:walk,line,show|some:one,thing,where|sweet:heart,corn,bread|time:table,less,line|wind:mill,screen,pipe|wheel:chair,barrow,house|pass:port,word,age|over:coat,board,look|out:side,fit,line|under:ground,water,stand|arm:chair,pit,band|ball:room,park,point|court:yard,room,ship|hot:dog,house,bed|lip:stick,balm,read|master:piece,mind,class|finger:print,nail,tip'.split('|').map(x=>{const[a,b]=x.split(':');return[a,b.split(',')]});
 let deck=[];
-q('link','Missing Link',3,{rounds:8,text:'One word goes in front of all three words to make new words. Find it.',make:(l,i)=>{
-  if(!i)deck=sample(LINKS,8);
-  const[a,ws]=deck[i],opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a),3)]);
+q('link','Missing Link',3,{text:'One word goes in front of all three words to make new words. Find it.',make:(l,i)=>{
+  if(!i)deck=sample(LINKS,LINKS.length);
+  const[a,ws]=deck[i%deck.length],opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a),3)]);
   return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
 const SHARP=[
 'Which is correct?|Their going to love it.|They’re going to love it.|There going to love it.#1',
@@ -490,38 +521,38 @@ const SHARP=[
 'Which is spelt correctly?|Embarass|Embarrass|Embaras#1',
 'Which is spelt correctly?|Calender|Calendar|Calandar#1',
 'Which is spelt correctly?|Privilege|Priviledge|Privelege#0'];
-q('sharp','Sharp Sentence',3,{rounds:10,text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
-  if(!i)deck=sample(SHARP,10);
-  const[body,a]=deck[i].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
+q('sharp','Sharp Sentence',3,{text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
+  if(!i)deck=sample(SHARP,SHARP.length);
+  const[body,a]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
   return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why:'The highlighted one is best',options:mix}}});
 reg('ladder','Word Ladder',3,done=>{
   const words=[...new Set(Object.keys(W.clues).concat(W.ladder.split(' ')))];
   const near=w=>words.filter(x=>x.length===w.length&&[...x].filter((c,i)=>c!==w[i]).length===1);
-  const N=4;let n=0,score=0,right=0,lvl=S.levels.ladder||1;
-  intro('ladder','Turn the first word into the last, changing one letter at a time. Each step must be a real word.','',round);
+  let right=0,lvl=warm('ladder'),R;
+  intro('ladder','Turn the first word into the last, changing one letter at a time. Take too many steps and it costs a life.','',()=>{
+    R=newRun(why=>{S.levels.ladder=lvl;done({g:'ladder',score:R.score,note:`${right} ladders solved. ${why}`})});round()});
   function build(steps){
     for(let t=0;t<300;t++){const path=[pickOne(W.ladder.split(' '))];while(path.length<=steps){const nx=near(path[path.length-1]).filter(x=>!path.some(p=>p===x)&&!path.slice(0,-1).some(p=>near(p).includes(x)));if(!nx.length)break;path.push(pickOne(nx))}if(path.length===steps+1)return path}
     return['cold','cord','word','ward','warm'].slice(0,steps+1);
   }
   function round(){
-    if(n===N){S.levels.ladder=Math.max(1,Math.min(6,lvl+(right===N?1:right<2?-1:0)));return done({g:'ladder',score,note:`${right} of ${N} ladders solved.`})}
-    const path=build(Math.min(5,2+(lvl>>1))),goal=path[path.length-1];let cur=[path[0]],moves=0;const len=goal.length;
+    if(R.over())return;
+    const path=build(Math.min(5,2+(lvl>>1))),goal=path[path.length-1];let cur=[path[0]],moves=0;const len=goal.length,max=path.length-1+3;
     const draw=msg=>{
       const w=cur[cur.length-1];
       const opts=near(w).filter(x=>!cur.includes(x));
       /* always offer one word that gets closer to the goal */
       const dist={[goal]:0},queue=[goal];for(let i=0;i<queue.length;i++)near(queue[i]).forEach(x=>{if(!(x in dist)&&!cur.includes(x)){dist[x]=dist[queue[i]]+1;queue.push(x)}});
       const next=opts.filter(x=>x in dist).sort((a,b)=>dist[a]-dist[b])[0];
-      const show=shuffle([...new Set([...(next?[next]:[]),...sample(opts,6)])]).slice(0,6);
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Reach ${goal.toUpperCase()}</p><p class="fb">${msg}</p><div class="st huge" style="font-size:32px">${cur.map(c=>c.toUpperCase()).join('<br>')}<br><span style="color:var(--dim)">…${goal.toUpperCase()}</span></div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${show.map(o=>`<button data-o="${o}">${o.toUpperCase()}</button>`).join('')}</div><div class="two"><button class="alt" id="undo">Step back</button><button class="alt" id="skip">Skip</button></div></main>`);
-      on('[data-leave]',leave);
+      const show=shuffle([...new Set([...(next?[next]:[]),...sample(opts,6)])].slice(0,6));
+      R.show(`<div class="qz"><p class="q">Reach ${goal.toUpperCase()}</p><p class="fb">${msg}</p><div class="st huge" style="font-size:28px">${cur.map(c=>c.toUpperCase()).join('<br>')}<br><span style="color:var(--dim)">…${goal.toUpperCase()}</span></div><p class="msg" style="margin-top:auto;text-align:center">${max-moves} steps left</p><div class="opts" style="grid-template-columns:repeat(3,1fr);margin-top:8px">${show.map(o=>`<button data-o="${o}">${o.toUpperCase()}</button>`).join('')}</div><div class="two" style="margin-bottom:14px"><button class="alt" id="undo">Step back</button><button class="alt" id="skip">Skip</button></div></div>`);
       on('[data-o]',e=>{const o=e.dataset.o;cur.push(o);moves++;
-        if(o===goal){right++;score+=Math.max(100,len*120-(moves-path.length+1)*40);n++;draw2('Solved');return}
-        if(cur.length>8){oops();cur=[path[0]];return draw('Too long. Back to the start')}draw('')});
-      on('#undo',()=>{if(cur.length>1){cur.pop();moves++}draw('')});
-      on('#skip',()=>{n++;cur=path;draw2('One way to do it')});
+        if(o===goal){right++;R.score+=Math.max(100,len*120-(moves-path.length+1)*40);lvl=Math.min(6,lvl+1);draw2('Solved');R.hud();return}
+        if(moves>=max){R.lose();cur=path;lvl=Math.max(1,lvl-1);return draw2('Too many steps. One way to do it')}draw('')});
+      on('#undo',()=>{if(cur.length>1){cur.pop();moves++}if(moves>=max){R.lose();cur=path;return draw2('Too many steps. One way to do it')}draw('')});
+      on('#skip',()=>{R.lose();cur=path;draw2('One way to do it')});
     };
-    const draw2=msg=>{screen(`${bar('Quit')}<main><p class="q">${msg}</p><div class="st huge" style="font-size:32px">${cur.map(c=>c.toUpperCase()).join('<br>')}</div></main>`);on('[data-leave]',leave);later(round,1500)};
+    const draw2=msg=>{R.show(`<main><p class="q">${msg}</p><div class="st huge" style="font-size:32px">${cur.map(c=>c.toUpperCase()).join('<br>')}</div></main>`);later(round,msg==='Solved'?1200:2600)};
     draw('Change one letter');
   }
 });
@@ -529,7 +560,7 @@ reg('cross','Mini Cross',3,done=>{
   const list=Object.keys(W.clues).filter(w=>w.length>=3&&w.length<=7);
   /* cross words into each other on a small grid */
   function make(){
-    const S9=9,g={},put=[];
+    const S9=8,g={},put=[];
     const at=(x,y)=>g[x+','+y];
     const fits=(w,x,y,dx,dy)=>{
       if(x<0||y<0||x+dx*(w.length-1)>=S9||y+dy*(w.length-1)>=S9||at(x-dx,y-dy)||at(x+dx*w.length,y+dy*w.length))return false;
@@ -546,27 +577,33 @@ reg('cross','Mini Cross',3,done=>{
     }
     return put;
   }
-  let put;do put=make();while(put.length<5);
-  const xs=[],ys=[];put.forEach(p=>{xs.push(p.x,p.x+p.dx*(p.w.length-1));ys.push(p.y,p.y+p.dy*(p.w.length-1))});
-  const x0=Math.min(...xs),y0=Math.min(...ys),cols=Math.max(...xs)-x0+1,rows=Math.max(...ys)-y0+1;
-  put.sort((a,b)=>a.y-b.y||a.x-b.x);
-  const cells={};put.forEach((p,n)=>[...p.w].forEach((c,i)=>{const k=(p.x+p.dx*i)+','+(p.y+p.dy*i);(cells[k]??={c,v:'',w:[]}).w.push(n);if(!i)cells[k].num??=n+1;p.k??=[];p.k.push(k)}));
-  put.forEach(p=>p.num=cells[p.k[0]].num);
-  let cur=0,pos=0,help=0,t0;
-  intro('cross','Fill the small crossword. Tap a square, then type. Right words lock in by themselves.','',()=>{t0=Date.now();draw()});
+  let put,cells,xs,ys,x0,y0,cols,rows,cur,pos,help,t0,solvedGrids=0,words=0,R;
+  function fresh(){
+    do put=make();while(put.length<5);
+    xs=[];ys=[];put.forEach(p=>{xs.push(p.x,p.x+p.dx*(p.w.length-1));ys.push(p.y,p.y+p.dy*(p.w.length-1))});
+    x0=Math.min(...xs);y0=Math.min(...ys);cols=Math.max(...xs)-x0+1;rows=Math.max(...ys)-y0+1;
+    put.sort((a,b)=>a.y-b.y||a.x-b.x);
+    cells={};put.forEach((p,n)=>[...p.w].forEach((c,i)=>{const k=(p.x+p.dx*i)+','+(p.y+p.dy*i);(cells[k]??={c,v:'',w:[]}).w.push(n);if(!i)cells[k].num??=n+1;p.k??=[];p.k.push(k)}));
+    put.forEach(p=>p.num=cells[p.k[0]].num);
+    cur=0;pos=0;help=0;t0=Date.now();draw();
+  }
+  intro('cross','Fill the small crossword. Tap a square or a clue, then type. Right words lock in. A wrong finished word costs a life.','',()=>{
+    R=newRun(why=>done({g:'cross',score:R.score,note:`${words} words, ${solvedGrids} full grids. ${why}`}));fresh();
+    if(capped){const me=R,tick=()=>{if(me.done)return;if(me.left()<=0)return me.end('That is your two minutes.');setTimeout(tick,1000)};tick()}});
   const solved=p=>p.k.every(k=>cells[k].v===cells[k].c);
+  const clue=p=>`${p.num} ${p.dx?'across':'down'}: ${W.clues[p.w].replace('___','_____')} (${p.w.length})`;
   function draw(){
     const p=put[cur];
-    screen(`<div class="word">${bar('Quit',`${put.filter(solved).length} of ${put.length}`)}<div class="tbl" style="grid-template-columns:repeat(${cols},1fr);gap:3px;margin-top:8px;width:min(92vw,${cols*42}px,${cols*5}vh)">${[...Array(rows*cols)].map((_,i)=>{const k=(x0+i%cols)+','+(y0+(i/cols|0)),c=cells[k];return c?`<button data-k="${k}" class="${p.k.indexOf(k)===pos?'sel':p.k.includes(k)?'hot':''}" style="position:relative;font-size:18px">${c.v.toUpperCase()}${c.num?`<small style="position:absolute;top:1px;left:2px;font:700 10px sans-serif">${c.num}</small>`:''}</button>`:'<span style="background:transparent"></span>'}).join('')}</div>
-      <p class="pad" style="margin-top:10px;font-weight:700;min-height:48px">${p.num} ${p.dx?'across':'down'}: ${W.clues[p.w].replace('___','_____')} (${p.w.length})</p>
+    R.show(`<div class="scroll"><div class="tbl xw" style="grid-template-columns:repeat(${cols},1fr);width:min(94vw,${cols*48}px,${cols*5.6}vh)">${[...Array(rows*cols)].map((_,i)=>{const k=(x0+i%cols)+','+(y0+(i/cols|0)),c=cells[k];return c?`<button data-k="${k}" class="${p.k.indexOf(k)===pos?'sel':p.k.includes(k)?'hot':''}">${c.v.toUpperCase()}${c.num?`<small>${c.num}</small>`:''}</button>`:'<span style="background:transparent"></span>'}).join('')}</div>
+      <p class="pad cur">${clue(p)}</p><ul class="cl">${put.map((q,n)=>n===cur?'':`<li><button data-n="${n}" class="${solved(q)?'got':''}">${clue(q)}</button></li>`).join('')}</ul></div>
       <div class="kb">${['qwertyuiop','asdfghjkl','zxcvbnm<'].map(r=>`<div>${[...r].map(c=>`<button data-c="${c}" aria-label="${c==='<'?'Delete':c}">${c==='<'?'⌫':c.toUpperCase()}</button>`).join('')}</div>`).join('')}</div>
-      <div class="three" style="grid-template-columns:1fr 1fr 1fr"><button class="alt" id="nx">Next clue</button><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></div>`);
-    on('[data-leave]',leave);
+      <div class="two" style="margin:10px 16px 0"><button class="alt" id="nx">Next clue</button><button class="alt" id="hint">Hint</button></div>`);
+    app.classList.add('word');
     on('[data-k]',e=>{const c=cells[e.dataset.k];cur=c.w.includes(cur)&&put[cur].k[pos]!==e.dataset.k?cur:c.w[(c.w.indexOf(cur)+1)%c.w.length];pos=put[cur].k.indexOf(e.dataset.k);draw()});
+    on('[data-n]',e=>{cur=+e.dataset.n;pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()});
     on('[data-c]',e=>type(e.dataset.c));
     on('#nx',advance);
-    on('#hint',()=>{const k=p.k.find(k=>cells[k].v!==cells[k].c);if(k){help++;cells[k].v=cells[k].c}after()});
-    on('#fin',end);
+    on('#hint',()=>{const k=p.k.find(k=>cells[k].v!==cells[k].c);if(k){help++;R.score=Math.max(0,R.score-30);cells[k].v=cells[k].c}after()});
     document.onkeydown=e=>{if(e.key==='Backspace')type('<');else if(/^[a-z]$/i.test(e.key))type(e.key.toLowerCase())};
   }
   const locked=k=>cells[k].w.some(n=>solved(put[n]));
@@ -577,12 +614,13 @@ reg('cross','Mini Cross',3,done=>{
     if(pos<p.k.length-1)pos++;after();
   }
   function advance(){for(let i=1;i<=put.length;i++){const n=(cur+i)%put.length;if(!solved(put[n])){cur=n;break}}pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()}
-  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();
-    /* one flash for a wrong word, not one for every letter typed after it */
-    const full=put[cur].k.every(k=>cells[k].v);if(full&&!put[cur].told)oops();put[cur].told=full}
-  function end(){
-    const got=put.filter(solved).length,secs=Math.round((Date.now()-t0)/1000);
-    done({g:'cross',score:Math.max(0,got*150+(got===put.length?Math.max(0,300-secs):0)-help*30),note:`${got} of ${put.length} words in ${secs} seconds, ${help} hints.`});
+  function after(){
+    put.forEach(q=>{if(!q.scored&&solved(q)){q.scored=true;words++;R.score+=150}});
+    if(put.every(solved)){solvedGrids++;R.score+=Math.max(0,300-Math.round((Date.now()-t0)/1000));draw();if(!R.over())later(fresh,1200);return}
+    const p=put[cur];if(solved(p))return advance();
+    draw();
+    /* a life for a wrong word, not one for every letter typed after it */
+    const full=p.k.every(k=>cells[k].v);if(full&&!p.told){R.lose($('.cur'));if(R.lives<=0)return R.over()}p.told=full;
   }
 });
 /* ---------- maths ---------- */
@@ -611,7 +649,7 @@ function totalTip(items){
   const round=items.map(x=>Math.round(x/100)*100),rs=round.reduce((a,b)=>a+b,0),r=items.reduce((a,b)=>a+b,0),d=r-rs;
   return`<b>Round, add, then fix.</b> In whole dollars: ${round.map(short).join(' + ')} = ${short(rs)}. ${d?`The real prices are ${short(Math.abs(d))} ${d>0?'more':'less'} altogether, so ${short(rs)} ${d>0?'+':'−'} ${short(Math.abs(d))} = ${short(r)}.`:`The rounding cancels out, so the total is ${short(r)}.`}`;
 }
-q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts, splitting a bill and totals. If you miss one, you will see an easier way to do it.',make:l=>{
+q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting a bill and totals. If you miss one, you will see an easier way to do it.',make:l=>{
   const t=rnd(4);let text,r,step=100,tip;
   if(t===0){const note=l<4?2000:10000,c=(l<4?rnd(36)*50+100:rnd(900)*10+500);r=note-c;text=`It costs ${money(c)}. You pay with ${money(note)}. What change?`;step=50;tip=changeTip(c,note)}
   else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`;tip=offTip(p,off)}
@@ -621,7 +659,7 @@ q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts,
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
 const percent=(p,n)=>{const v=p*n/100;return p===50?`50% of ${n} is half: ${v}.`:p===25?`25% of ${n} is half of half: ${v}.`:p===75?`75% of ${n} is ${n} less a quarter (${n/4}): ${v}.`:p===10?`10% of ${n} is ${n} ÷ 10: ${v}.`:`20% of ${n} is 10% (${n/10}) doubled: ${v}.`};
-q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, the better deal. As many as you can in 60 seconds. The clock stops while you read how to solve a miss.',make:l=>{
+q('more','Which Is More',4,{text:'Tap the bigger one, or for prices the better deal, before the bar runs out. After a miss you will see how to work it out.',make:l=>{
   const t=rnd(l<3?2:4);let a,b,title='Which is more?';
   const one=()=>{if(t===0){const x=2+rnd(9+l*2),y=2+rnd(9+l*2);return rnd(2)?{v:x*y,t:`${x} × ${y}`,how:times(x,y)}:{v:x+y*3,t:`${x} + ${y*3}`,how:plus(x,y*3)}}
     if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`,how:percent(p,n)}}
@@ -631,12 +669,13 @@ q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, 
   const win=a.v>b.v?a:b;
   const tip=t===2?`<b>Multiply across.</b> For ${a.t} and ${b.t}: ${a.n} × ${b.d} = ${a.n*b.d} goes with ${a.t}, and ${b.n} × ${a.d} = ${b.n*a.d} goes with ${b.t}. The bigger result wins, so it is ${win.t}.`
     :`<b>${t===3?'Find the price of one.':'Break each side down.'}</b> ${a.how} ${b.how} So ${win.t} ${t===3?'is cheaper each':'is more'}.`;
-  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1,tip}}});
+  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1,limit:Math.max(3500,9500-l*550),tip}}});
 reg('balance','Balance',4,done=>{
-  const N=4;let n=0,score=0,right=0,lvl=S.levels.balance||1;
-  intro('balance','Fill the empty squares so every row and column adds up to the number at its end. Tap a square, then a number.','',round);
+  let right=0,lvl=warm('balance'),R;
+  intro('balance','Fill the empty squares so every row and column adds up to the number at its end. Tap a square, then a number. A full grid that does not add up costs a life.','',()=>{
+    R=newRun(why=>{S.levels.balance=lvl;done({g:'balance',score:R.score,note:`${right} grids solved. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.balance=lvl;return done({g:'balance',score,note:`${right} of ${N} grids solved. Level ${lvl}.`})}
+    if(R.over())return;
     const z=lvl<6?3:4,v=[...Array(z*z)].map(()=>1+rnd(9)),holes=sample([...Array(z*z).keys()],Math.min(z*z-z,2+lvl)),have={};let sel=holes[0];const t0=Date.now();
     const sum=(idx,get)=>idx.reduce((a,i)=>a+(get(i)||0),0);
     const rows=[...Array(z)].map((_,r)=>[...Array(z)].map((_,c)=>r*z+c)),colsI=[...Array(z)].map((_,c)=>[...Array(z)].map((_,r)=>r*z+c));
@@ -651,36 +690,39 @@ reg('balance','Balance',4,done=>{
     const draw=(msg,help,solved)=>{
       const cell=i=>holes.includes(i)?`<button data-h="${i}" class="${i===sel?'sel':'hot'}">${have[i]||''}</button>`:`<div>${v[i]}</div>`;
       const tot=l=>`<div class="dim">${sum(l,i=>v[i])}</div>`;
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div><div class="opts" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin-top:18px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}</main>`);
-      on('[data-leave]',leave);
+      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
-        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}oops();return draw('Not balanced yet',firstStep())}draw()});
-      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',12)});
+        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;R.score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d],#nxt').forEach(b=>b.onclick=null);$('#nxt')?.remove();return later(round,1000)}
+          draw('Not balanced yet',firstStep());R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1500);return}draw()});
+      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);draw('One answer',help,true);R.lose();app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',15)});
     };
     draw();
   }
 });
 reg('path','Number Path',4,done=>{
-  const N=5;let n=0,score=0,right=0,lvl=S.levels.path||1;
-  intro('path','Draw a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it.','',round);
+  let right=0,lvl=warm('path'),R;
+  intro('path','Tap a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
+    R=newRun(why=>{S.levels.path=lvl;done({g:'path',score:R.score,note:`${right} targets hit. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.path=lvl;return done({g:'path',score,note:`${right} of ${N} targets hit. Level ${lvl}.`})}
+    if(R.over())return;
     const z=4,v=[...Array(16)].map(()=>1+rnd(lvl<4?9:15)),len=Math.min(7,3+(lvl>>1));
     const nb=i=>[i-4,i+4,i%4?i-1:-1,i%4<3?i+1:-1].filter(x=>x>=0&&x<16);
     let p;do{p=[rnd(16)];while(p.length<len){const o=nb(p[p.length-1]).filter(x=>!p.includes(x));if(!o.length)break;p.push(pickOne(o))}}while(p.length<len);
     const target=p.reduce((a,i)=>a+v[i],0);let mine=[];const t0=Date.now();
+    const sum=()=>mine.reduce((a,i)=>a+v[i],0);
     const draw=(msg,show,help)=>{
-      const tot=mine.reduce((a,i)=>a+v[i],0);
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make ${target}</p><p class="fb">${msg||(tot>target?`Over by ${tot-target}. Tap the last square to undo it`:`So far: ${tot}. ${target-tot} to go`)}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</main>`);
-      on('[data-leave]',leave);
+      const tot=sum();
+      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
       if(show)return;
       on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return oops();
-        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw();if(mine.reduce((a,i)=>a+v[i],0)>target)oops()});
+        /* a tap that does not touch the path is only a nudge, not a mistake */
+        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else{e.classList.add('bad');return}
+        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);return later(round,900)}
+        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}draw()});
       on('#clr',()=>{mine=[];draw()});
-      on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
-        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round);auto('#nxt',12)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
+        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);R.lose();on('#nxt',round);auto('#nxt',15)});
     };
     draw();
   }
@@ -688,7 +730,7 @@ reg('path','Number Path',4,done=>{
 /* ---------- problem solving ---------- */
 const COL=[PK,BL,YE],KIND=['circle','square','triangle'];
 const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](COL[c])}</g>`).join(''),100,100,size);
-q('rule','Rule Finder',5,{rounds:8,text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
+q('rule','Rule Finder',5,{text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
   /* every feature either runs along the row, shifts each row, or stays put within a row */
   const mode=()=>{const t=rnd(l<3?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
   let fk=mode(),fc=mode();const fn=l>3?mode():()=>0;
@@ -704,7 +746,7 @@ const piece=(cells,fill=BL)=>{const mx=Math.min(...cells.map(c=>c[0])),my=Math.m
   return svg(cells.map(([x,y])=>`<rect x="${(x-mx+(d-w)/2)*100/d+1}" y="${(y-my+(d-h)/2)*100/d+1}" width="${100/d-2}" height="${100/d-2}" fill="${fill}"/>`).join(''),100,100,84)};
 const norm=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>(x-mx)+':'+(y-my)).sort().join()};
 const rot=(c,t)=>{for(let i=0;i<t;i++)c=c.map(([x,y])=>[-y,x]);return c},flip=c=>c.map(([x,y])=>[-x,y]);
-q('fit','Turn and Fit',5,{rounds:10,text:'Which piece is the same as the one on top, only turned? Watch out for mirror images.',make:l=>{
+q('fit','Turn and Fit',5,{text:'Which piece is the same as the one on top, only turned? Watch out for mirror images.',make:l=>{
   const size=Math.min(7,4+(l>>1));let base,turns;
   do{base=[[0,0]];while(base.length<size){const[x,y]=pickOne(base),n=pickOne([[x+1,y],[x-1,y],[x,y+1],[x,y-1]]);if(!base.some(p=>p[0]===n[0]&&p[1]===n[1]))base.push(n)}
     turns=new Set([0,1,2,3].map(t=>norm(rot(base,t))))}while(turns.has(norm(flip(base)))||turns.size<4);
@@ -733,24 +775,31 @@ function jam(min){
   return{cars:best,par:bd};
 }
 reg('clear','Clear the Way',5,done=>{
-  const N=3;let n=0,score=0,right=0,lvl=S.levels.clear||1;
-  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. Fewer moves score more.','',round);
+  let right=0,lvl=warm('clear'),R;
+  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. A slide of any length is one move. Using twice the best number costs a life.','',()=>{
+    R=newRun(why=>{S.levels.clear=lvl;done({g:'clear',score:R.score,note:`${right} boards cleared. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.clear=lvl;return done({g:'clear',score,note:`${right} of ${N} boards cleared. Level ${lvl}.`})}
-    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0,slid=-1,was=0;
-    const draw=()=>{
+    if(R.over())return;
+    const{cars,par}=jam(Math.min(9,2+lvl));const start=cars.map(c=>c.p),max=Math.max(4,par*2);let moves=0,sel=0,slid=-1,was=0;
+    const draw=msg=>{
       const c=cars[sel];
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Free the pink block</p><p class="fb">${moves} moves. Best is ${par}.</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
-        <div class="two"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin-top:14px"><button class="alt" id="skip">Skip</button></div></main>`);
-      on('[data-leave]',leave);
+      R.show(`<div class="qz"><p class="q">Free the pink block</p><p class="fb">${msg||`${moves} of ${max} moves. Best is ${par}.`}</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};touch-action:none;${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
+        <div class="two" style="margin-top:auto"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin:14px 0"><button class="alt" id="skip">Skip</button></div></div>`);
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
-      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
-        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
-        /* further steps by the same block belong to the same move; going back to where it started cancels it */
-        if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
-        c.p=p;if(p===was){moves--}if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
-      on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
+      on('[data-m]',e=>{if(!step(+e.dataset.m))oops(e)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);R.lose();if(!R.over())round()});
     };
+    const free=(d)=>{const c=cars[sel],p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return false;
+      return!cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)))};
+    function step(d){
+      const c=cars[sel];if(!free(d))return false;const p=c.p+d;
+      /* further steps by the same block belong to the same move; going back to where it started cancels it */
+      if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
+      c.p=p;if(p===was)moves--;
+      if(cars[0].p===4){right++;R.score+=Math.max(100,300+par*40-Math.max(0,moves-par)*20);lvl=Math.min(7,lvl+1);draw('Clear!');R.hud();app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);later(round,1100);return true}
+      if(moves>max){lvl=Math.max(1,lvl-1);cars.forEach((c,i)=>c.p=start[i]);moves=0;slid=-1;draw('Too many moves. The board is reset');R.lose($('.stage'));if(R.lives<=0)later(()=>R.over(),1200);return true}
+      draw();return true;
+    }
     draw();
   }
 });
@@ -771,21 +820,23 @@ function lineup(k){
   return{names,order,clues:use.map(c=>c[0]),ok:p=>use.every(c=>c[1](p))};
 }
 reg('lineup','Logic Lineup',5,done=>{
-  const N=4;let n=0,score=0,right=0,lvl=S.levels.lineup||1;
-  intro('lineup','Use the clues to seat everyone in a row. Tap the names in order from left to right.','',round);
+  let right=0,lvl=warm('lineup'),R;
+  intro('lineup','Use the clues to seat everyone in a row. Tap the names in order from left to right. Tap a seat to take a name back. A lineup that breaks a clue costs a life.','',()=>{
+    R=newRun(why=>{S.levels.lineup=lvl;done({g:'lineup',score:R.score,note:`${right} lineups solved. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.lineup=lvl;return done({g:'lineup',score,note:`${right} of ${N} lineups solved. Level ${lvl}.`})}
-    const k=lvl<3?3:lvl<6?4:5,L=lineup(k);let seats=[];const t0=Date.now();
+    if(R.over())return;
+    const k=lvl<5?4:5,L=lineup(k);let seats=[];const t0=Date.now();
     const draw=(msg,show)=>{
       const s=show||seats;
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Who sits where?</p><ul class="pad" style="list-style:none;margin-top:8px;font-size:17px;line-height:1.5">${L.clues.map(c=>`<li style="padding:7px 0;border-top:1px solid #2b2a5c">${c}</li>`).join('')}</ul><p class="fb">${msg||''}</p><div class="tbl" style="grid-template-columns:repeat(${k},1fr);margin-top:8px;width:calc(100% - 48px)">${[...Array(k)].map((_,i)=>`<div style="font:700 15px 'Work Sans',sans-serif">${s[i]||i+1}</div>`).join('')}</div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${L.names.map(x=>`<button data-n="${x}" ${s.includes(x)?'style="opacity:.3"':''}>${x}</button>`).join('')}</div><div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div></main>`);
-      on('[data-leave]',leave);if(show)return;
-      on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;seats.push(x);
-        if(seats.length<k)return draw();
-        if(L.ok(seats)){right++;n++;score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);return later(round,1100)}
-        seats=[];oops();draw('That breaks a clue. Try again')});
+      R.show(`<div class="qz"><p class="q">Who sits where?</p><ul class="pad" style="list-style:none;margin-top:8px;font-size:17px;line-height:1.5">${L.clues.map(c=>`<li style="padding:7px 0;border-top:1px solid #2b2a5c">${c}</li>`).join('')}</ul><p class="fb">${msg||''}</p><div class="tbl seats" style="grid-template-columns:repeat(${k},1fr);margin-top:8px;width:calc(100% - 48px)">${[...Array(k)].map((_,i)=>`<button data-seat="${i}" style="font:700 15px 'Work Sans',sans-serif">${s[i]||i+1}</button>`).join('')}</div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${L.names.map(x=>`<button data-n="${x}" ${s.includes(x)?'style="opacity:.3"':''}>${x}</button>`).join('')}</div><div class="two" style="margin-bottom:14px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div></div>`);
+      if(show)return;
+      on('[data-seat]',e=>{const i=+e.dataset.seat;if(seats[i]){seats[i]=undefined;draw()}});
+      on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;let i=0;while(seats[i])i++;seats[i]=x;
+        if([...Array(k)].some((_,j)=>!seats[j]))return draw();
+        if(L.ok(seats)){right++;R.score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);R.hud();return later(round,1100)}
+        seats=[];draw('That breaks a clue. Try again');R.lose($('.seats'));if(R.lives<=0)later(()=>R.over(),1200)});
       on('#clr',()=>{seats=[];draw()});
-      on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);draw('The answer',L.order);later(round,2200)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);draw('The answer',L.order);R.lose();later(round,2400)});
     };
     draw();
   }
@@ -941,12 +992,12 @@ const oneTip=g=>TIPS[g][S.sessions.filter(x=>x.g===g).length%TIPS[g].length];
 /* ---------- feel: every tap is acknowledged, mistakes are unmistakable ---------- */
 const buzz=p=>{if(S.vib===false)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const click=(f,ms)=>{if(S.snd!==false)tone(f,ms)};
-function oops(){
+/* gentle: the wrong thing shakes and is marked, with a short buzz and a low note */
+function oops(el){
   buzz([90,60,90]);click(150,220);
-  document.querySelectorAll('.redflash').forEach(e=>e.remove());
-  app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');
-  setTimeout(()=>app.classList.remove('shake'),450);
-  const f=document.createElement('div');f.className='redflash';f.innerHTML='<b>✕</b>';document.body.append(f);setTimeout(()=>f.remove(),550);
+  const t=el&&el.isConnected?el:app;
+  t.classList.remove('bad');void t.offsetWidth;t.classList.add('bad');
+  setTimeout(()=>t.classList.remove('bad'),700);
 }
 function ripple(e){
   const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||!e.isTrusted)return;
@@ -985,12 +1036,12 @@ function progress(){
   if(!G[pg]){const l=S.sessions[S.sessions.length-1];pg=l&&G[l.g]?l.g:'flash'}
   const s=streaks(),from=range?dayNum(today())-range+1:0;
   const all=S.sessions.filter(x=>x.g===pg&&!x.replay),data=all.filter(x=>dayNum(x.d)>=from);
-  const first=all.slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
+  const first=all.filter(x=>x.m).slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
   screen(`<main><h1 class="pad" style="margin-top:20px">Progress</h1>
   <div class="stats"><div><b>${s.now}</b><span>Day streak</span></div><div><b>${s.best}</b><span>Best streak</span></div><div><b>${new Set(S.days).size}</b><span>Workout days</span></div></div>
   <div class="pad"><select id="pg" aria-label="Game">${SKILLS.map((k,i)=>`<optgroup label="${k}">${Object.keys(G).filter(g=>G[g][2]===i).map(g=>`<option value="${g}" ${g===pg?'selected':''}>${G[g][0]}</option>`).join('')}</optgroup>`).join('')}</select></div>
   <div class="chips">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([v,t])=>`<button data-r="${v}" aria-pressed="${v===range}">${t}</button>`).join('')}</div>
-  ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${base?'The dashed line is your starting level.':''}</p>
+  ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${data.some(x=>!x.m)?'Faded dots are from before lives, so do not compare them with the new ones. ':''}${base?'The dashed line is your starting level.':''}</p>
   <div class="pad" style="margin-top:12px"><button class="alt" id="tb">${table?'Hide':'Show'} the numbers</button></div>
   ${table?`<table><tr><th>Date</th><th>Score</th></tr>${[...data].reverse().map(x=>`<tr><td>${x.d}</td><td>${x.score.toLocaleString()}</td></tr>`).join('')}</table>`:''}`
   :`<p class="center pad">No ${G[pg][0]} scores ${range?'in this period':'yet'}. Play a round and your graph starts here.</p>`}${checkSection()}</main>${nav('progress')}`);
@@ -1007,8 +1058,9 @@ function chart(el,data,base){
   let o=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Line chart of ${G[pg][0]} scores">`;
   for(let i=0;i<=3;i++){const v=inc*i;o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2a5c"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#b4b6dc">${v>=1000?v/1000+'k':v}</text>`}
   if(base)o+=`<line x1="${L}" x2="${w-R}" y1="${y(base)}" y2="${y(base)}" stroke="#b4b6dc" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-  o+=`<polyline fill="none" stroke="#ff4f9f" stroke-width="2" stroke-linejoin="round" points="${data.map((d,i)=>x(i)+','+y(d.score)).join(' ')}"/>`;
-  if(data.length<=40)o+=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.score)}" r="4" fill="#ff4f9f" stroke="#0c0d1f" stroke-width="2"/>`).join('');
+  const cut=data.findIndex(d=>d.m),line=(a,b,op)=>b-a>1?`<polyline fill="none" stroke="#ff4f9f" stroke-width="2" stroke-linejoin="round" opacity="${op}" points="${data.slice(a,b).map((d,i)=>x(i+a)+','+y(d.score)).join(' ')}"/>`:'';
+  if(cut<0)o+=line(0,data.length,.35);else{o+=line(0,cut,.35)+line(cut,data.length,1);if(cut>0){const mid=(x(cut-1)+x(cut))/2;o+=`<line x1="${mid}" x2="${mid}" y1="${T}" y2="${h-B}" stroke="#7f9bff" stroke-width="2"/><text x="${mid}" y="${T+2}" text-anchor="middle" font-size="12" fill="#7f9bff">lives</text>`}}
+  if(data.length<=40)o+=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.score)}" r="4" fill="#ff4f9f" opacity="${d.m?1:.4}" stroke="#0c0d1f" stroke-width="2"/>`).join('');
   o+=`<circle id="hl" r="7" fill="none" stroke="#f4f2ff" stroke-width="2"/><text x="${L}" y="${h-6}" font-size="12" fill="#b4b6dc">${nice(data[0].d)}</text>${data.length>1?`<text x="${w-R}" y="${h-6}" text-anchor="end" font-size="12" fill="#b4b6dc">${nice(data[data.length-1].d)}</text>`:''}</svg>`;
   el.innerHTML=o;
   const svg=el.firstChild,hl=svg.querySelector('#hl');
@@ -1020,7 +1072,7 @@ function chart(el,data,base){
 function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
-  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 43b534</p>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 2d1bef</p>
   <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>

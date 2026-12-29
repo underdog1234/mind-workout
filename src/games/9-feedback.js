@@ -1,12 +1,12 @@
 /* ---------- feel: every tap is acknowledged, mistakes are unmistakable ---------- */
 const buzz=p=>{if(S.vib===false)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const click=(f,ms)=>{if(S.snd!==false)tone(f,ms)};
-function oops(){
+/* gentle: the wrong thing shakes and is marked, with a short buzz and a low note */
+function oops(el){
   buzz([90,60,90]);click(150,220);
-  document.querySelectorAll('.redflash').forEach(e=>e.remove());
-  app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');
-  setTimeout(()=>app.classList.remove('shake'),450);
-  const f=document.createElement('div');f.className='redflash';f.innerHTML='<b>✕</b>';document.body.append(f);setTimeout(()=>f.remove(),550);
+  const t=el&&el.isConnected?el:app;
+  t.classList.remove('bad');void t.offsetWidth;t.classList.add('bad');
+  setTimeout(()=>t.classList.remove('bad'),700);
 }
 function ripple(e){
   const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||!e.isTrusted)return;

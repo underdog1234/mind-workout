@@ -24,7 +24,7 @@ function totalTip(items){
   const round=items.map(x=>Math.round(x/100)*100),rs=round.reduce((a,b)=>a+b,0),r=items.reduce((a,b)=>a+b,0),d=r-rs;
   return`<b>Round, add, then fix.</b> In whole dollars: ${round.map(short).join(' + ')} = ${short(rs)}. ${d?`The real prices are ${short(Math.abs(d))} ${d>0?'more':'less'} altogether, so ${short(rs)} ${d>0?'+':'−'} ${short(Math.abs(d))} = ${short(r)}.`:`The rounding cancels out, so the total is ${short(r)}.`}`;
 }
-q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts, splitting a bill and totals. If you miss one, you will see an easier way to do it.',make:l=>{
+q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting a bill and totals. If you miss one, you will see an easier way to do it.',make:l=>{
   const t=rnd(4);let text,r,step=100,tip;
   if(t===0){const note=l<4?2000:10000,c=(l<4?rnd(36)*50+100:rnd(900)*10+500);r=note-c;text=`It costs ${money(c)}. You pay with ${money(note)}. What change?`;step=50;tip=changeTip(c,note)}
   else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`;tip=offTip(p,off)}
@@ -34,7 +34,7 @@ q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts,
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
 const percent=(p,n)=>{const v=p*n/100;return p===50?`50% of ${n} is half: ${v}.`:p===25?`25% of ${n} is half of half: ${v}.`:p===75?`75% of ${n} is ${n} less a quarter (${n/4}): ${v}.`:p===10?`10% of ${n} is ${n} ÷ 10: ${v}.`:`20% of ${n} is 10% (${n/10}) doubled: ${v}.`};
-q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, the better deal. As many as you can in 60 seconds. The clock stops while you read how to solve a miss.',make:l=>{
+q('more','Which Is More',4,{text:'Tap the bigger one, or for prices the better deal, before the bar runs out. After a miss you will see how to work it out.',make:l=>{
   const t=rnd(l<3?2:4);let a,b,title='Which is more?';
   const one=()=>{if(t===0){const x=2+rnd(9+l*2),y=2+rnd(9+l*2);return rnd(2)?{v:x*y,t:`${x} × ${y}`,how:times(x,y)}:{v:x+y*3,t:`${x} + ${y*3}`,how:plus(x,y*3)}}
     if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`,how:percent(p,n)}}
@@ -44,12 +44,13 @@ q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, 
   const win=a.v>b.v?a:b;
   const tip=t===2?`<b>Multiply across.</b> For ${a.t} and ${b.t}: ${a.n} × ${b.d} = ${a.n*b.d} goes with ${a.t}, and ${b.n} × ${a.d} = ${b.n*a.d} goes with ${b.t}. The bigger result wins, so it is ${win.t}.`
     :`<b>${t===3?'Find the price of one.':'Break each side down.'}</b> ${a.how} ${b.how} So ${win.t} ${t===3?'is cheaper each':'is more'}.`;
-  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1,tip}}});
+  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1,limit:Math.max(3500,9500-l*550),tip}}});
 reg('balance','Balance',4,done=>{
-  const N=4;let n=0,score=0,right=0,lvl=S.levels.balance||1;
-  intro('balance','Fill the empty squares so every row and column adds up to the number at its end. Tap a square, then a number.','',round);
+  let right=0,lvl=warm('balance'),R;
+  intro('balance','Fill the empty squares so every row and column adds up to the number at its end. Tap a square, then a number. A full grid that does not add up costs a life.','',()=>{
+    R=newRun(why=>{S.levels.balance=lvl;done({g:'balance',score:R.score,note:`${right} grids solved. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.balance=lvl;return done({g:'balance',score,note:`${right} of ${N} grids solved. Level ${lvl}.`})}
+    if(R.over())return;
     const z=lvl<6?3:4,v=[...Array(z*z)].map(()=>1+rnd(9)),holes=sample([...Array(z*z).keys()],Math.min(z*z-z,2+lvl)),have={};let sel=holes[0];const t0=Date.now();
     const sum=(idx,get)=>idx.reduce((a,i)=>a+(get(i)||0),0);
     const rows=[...Array(z)].map((_,r)=>[...Array(z)].map((_,c)=>r*z+c)),colsI=[...Array(z)].map((_,c)=>[...Array(z)].map((_,r)=>r*z+c));
@@ -64,36 +65,39 @@ reg('balance','Balance',4,done=>{
     const draw=(msg,help,solved)=>{
       const cell=i=>holes.includes(i)?`<button data-h="${i}" class="${i===sel?'sel':'hot'}">${have[i]||''}</button>`:`<div>${v[i]}</div>`;
       const tot=l=>`<div class="dim">${sum(l,i=>v[i])}</div>`;
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div><div class="opts" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin-top:18px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}</main>`);
-      on('[data-leave]',leave);
+      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
-        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}oops();return draw('Not balanced yet',firstStep())}draw()});
-      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',12)});
+        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;R.score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d],#nxt').forEach(b=>b.onclick=null);$('#nxt')?.remove();return later(round,1000)}
+          draw('Not balanced yet',firstStep());R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1500);return}draw()});
+      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);draw('One answer',help,true);R.lose();app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',15)});
     };
     draw();
   }
 });
 reg('path','Number Path',4,done=>{
-  const N=5;let n=0,score=0,right=0,lvl=S.levels.path||1;
-  intro('path','Draw a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it.','',round);
+  let right=0,lvl=warm('path'),R;
+  intro('path','Tap a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
+    R=newRun(why=>{S.levels.path=lvl;done({g:'path',score:R.score,note:`${right} targets hit. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.path=lvl;return done({g:'path',score,note:`${right} of ${N} targets hit. Level ${lvl}.`})}
+    if(R.over())return;
     const z=4,v=[...Array(16)].map(()=>1+rnd(lvl<4?9:15)),len=Math.min(7,3+(lvl>>1));
     const nb=i=>[i-4,i+4,i%4?i-1:-1,i%4<3?i+1:-1].filter(x=>x>=0&&x<16);
     let p;do{p=[rnd(16)];while(p.length<len){const o=nb(p[p.length-1]).filter(x=>!p.includes(x));if(!o.length)break;p.push(pickOne(o))}}while(p.length<len);
     const target=p.reduce((a,i)=>a+v[i],0);let mine=[];const t0=Date.now();
+    const sum=()=>mine.reduce((a,i)=>a+v[i],0);
     const draw=(msg,show,help)=>{
-      const tot=mine.reduce((a,i)=>a+v[i],0);
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make ${target}</p><p class="fb">${msg||(tot>target?`Over by ${tot-target}. Tap the last square to undo it`:`So far: ${tot}. ${target-tot} to go`)}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</main>`);
-      on('[data-leave]',leave);
+      const tot=sum();
+      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
       if(show)return;
       on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return oops();
-        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw();if(mine.reduce((a,i)=>a+v[i],0)>target)oops()});
+        /* a tap that does not touch the path is only a nudge, not a mistake */
+        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else{e.classList.add('bad');return}
+        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);return later(round,900)}
+        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}draw()});
       on('#clr',()=>{mine=[];draw()});
-      on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
-        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round);auto('#nxt',12)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
+        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);R.lose();on('#nxt',round);auto('#nxt',15)});
     };
     draw();
   }

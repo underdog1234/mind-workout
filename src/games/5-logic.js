@@ -1,7 +1,7 @@
 /* ---------- problem solving ---------- */
 const COL=[PK,BL,YE],KIND=['circle','square','triangle'];
 const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](COL[c])}</g>`).join(''),100,100,size);
-q('rule','Rule Finder',5,{rounds:8,text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
+q('rule','Rule Finder',5,{text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
   /* every feature either runs along the row, shifts each row, or stays put within a row */
   const mode=()=>{const t=rnd(l<3?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
   let fk=mode(),fc=mode();const fn=l>3?mode():()=>0;
@@ -17,7 +17,7 @@ const piece=(cells,fill=BL)=>{const mx=Math.min(...cells.map(c=>c[0])),my=Math.m
   return svg(cells.map(([x,y])=>`<rect x="${(x-mx+(d-w)/2)*100/d+1}" y="${(y-my+(d-h)/2)*100/d+1}" width="${100/d-2}" height="${100/d-2}" fill="${fill}"/>`).join(''),100,100,84)};
 const norm=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>(x-mx)+':'+(y-my)).sort().join()};
 const rot=(c,t)=>{for(let i=0;i<t;i++)c=c.map(([x,y])=>[-y,x]);return c},flip=c=>c.map(([x,y])=>[-x,y]);
-q('fit','Turn and Fit',5,{rounds:10,text:'Which piece is the same as the one on top, only turned? Watch out for mirror images.',make:l=>{
+q('fit','Turn and Fit',5,{text:'Which piece is the same as the one on top, only turned? Watch out for mirror images.',make:l=>{
   const size=Math.min(7,4+(l>>1));let base,turns;
   do{base=[[0,0]];while(base.length<size){const[x,y]=pickOne(base),n=pickOne([[x+1,y],[x-1,y],[x,y+1],[x,y-1]]);if(!base.some(p=>p[0]===n[0]&&p[1]===n[1]))base.push(n)}
     turns=new Set([0,1,2,3].map(t=>norm(rot(base,t))))}while(turns.has(norm(flip(base)))||turns.size<4);
@@ -46,24 +46,31 @@ function jam(min){
   return{cars:best,par:bd};
 }
 reg('clear','Clear the Way',5,done=>{
-  const N=3;let n=0,score=0,right=0,lvl=S.levels.clear||1;
-  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. Fewer moves score more.','',round);
+  let right=0,lvl=warm('clear'),R;
+  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. A slide of any length is one move. Using twice the best number costs a life.','',()=>{
+    R=newRun(why=>{S.levels.clear=lvl;done({g:'clear',score:R.score,note:`${right} boards cleared. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.clear=lvl;return done({g:'clear',score,note:`${right} of ${N} boards cleared. Level ${lvl}.`})}
-    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0,slid=-1,was=0;
-    const draw=()=>{
+    if(R.over())return;
+    const{cars,par}=jam(Math.min(9,2+lvl));const start=cars.map(c=>c.p),max=Math.max(4,par*2);let moves=0,sel=0,slid=-1,was=0;
+    const draw=msg=>{
       const c=cars[sel];
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Free the pink block</p><p class="fb">${moves} moves. Best is ${par}.</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
-        <div class="two"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin-top:14px"><button class="alt" id="skip">Skip</button></div></main>`);
-      on('[data-leave]',leave);
+      R.show(`<div class="qz"><p class="q">Free the pink block</p><p class="fb">${msg||`${moves} of ${max} moves. Best is ${par}.`}</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};touch-action:none;${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
+        <div class="two" style="margin-top:auto"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin:14px 0"><button class="alt" id="skip">Skip</button></div></div>`);
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
-      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
-        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
-        /* further steps by the same block belong to the same move; going back to where it started cancels it */
-        if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
-        c.p=p;if(p===was){moves--}if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
-      on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
+      on('[data-m]',e=>{if(!step(+e.dataset.m))oops(e)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);R.lose();if(!R.over())round()});
     };
+    const free=(d)=>{const c=cars[sel],p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return false;
+      return!cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)))};
+    function step(d){
+      const c=cars[sel];if(!free(d))return false;const p=c.p+d;
+      /* further steps by the same block belong to the same move; going back to where it started cancels it */
+      if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
+      c.p=p;if(p===was)moves--;
+      if(cars[0].p===4){right++;R.score+=Math.max(100,300+par*40-Math.max(0,moves-par)*20);lvl=Math.min(7,lvl+1);draw('Clear!');R.hud();app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);later(round,1100);return true}
+      if(moves>max){lvl=Math.max(1,lvl-1);cars.forEach((c,i)=>c.p=start[i]);moves=0;slid=-1;draw('Too many moves. The board is reset');R.lose($('.stage'));if(R.lives<=0)later(()=>R.over(),1200);return true}
+      draw();return true;
+    }
     draw();
   }
 });
@@ -84,21 +91,23 @@ function lineup(k){
   return{names,order,clues:use.map(c=>c[0]),ok:p=>use.every(c=>c[1](p))};
 }
 reg('lineup','Logic Lineup',5,done=>{
-  const N=4;let n=0,score=0,right=0,lvl=S.levels.lineup||1;
-  intro('lineup','Use the clues to seat everyone in a row. Tap the names in order from left to right.','',round);
+  let right=0,lvl=warm('lineup'),R;
+  intro('lineup','Use the clues to seat everyone in a row. Tap the names in order from left to right. Tap a seat to take a name back. A lineup that breaks a clue costs a life.','',()=>{
+    R=newRun(why=>{S.levels.lineup=lvl;done({g:'lineup',score:R.score,note:`${right} lineups solved. Level ${lvl}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.lineup=lvl;return done({g:'lineup',score,note:`${right} of ${N} lineups solved. Level ${lvl}.`})}
-    const k=lvl<3?3:lvl<6?4:5,L=lineup(k);let seats=[];const t0=Date.now();
+    if(R.over())return;
+    const k=lvl<5?4:5,L=lineup(k);let seats=[];const t0=Date.now();
     const draw=(msg,show)=>{
       const s=show||seats;
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Who sits where?</p><ul class="pad" style="list-style:none;margin-top:8px;font-size:17px;line-height:1.5">${L.clues.map(c=>`<li style="padding:7px 0;border-top:1px solid #2b2a5c">${c}</li>`).join('')}</ul><p class="fb">${msg||''}</p><div class="tbl" style="grid-template-columns:repeat(${k},1fr);margin-top:8px;width:calc(100% - 48px)">${[...Array(k)].map((_,i)=>`<div style="font:700 15px 'Work Sans',sans-serif">${s[i]||i+1}</div>`).join('')}</div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${L.names.map(x=>`<button data-n="${x}" ${s.includes(x)?'style="opacity:.3"':''}>${x}</button>`).join('')}</div><div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div></main>`);
-      on('[data-leave]',leave);if(show)return;
-      on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;seats.push(x);
-        if(seats.length<k)return draw();
-        if(L.ok(seats)){right++;n++;score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);return later(round,1100)}
-        seats=[];oops();draw('That breaks a clue. Try again')});
+      R.show(`<div class="qz"><p class="q">Who sits where?</p><ul class="pad" style="list-style:none;margin-top:8px;font-size:17px;line-height:1.5">${L.clues.map(c=>`<li style="padding:7px 0;border-top:1px solid #2b2a5c">${c}</li>`).join('')}</ul><p class="fb">${msg||''}</p><div class="tbl seats" style="grid-template-columns:repeat(${k},1fr);margin-top:8px;width:calc(100% - 48px)">${[...Array(k)].map((_,i)=>`<button data-seat="${i}" style="font:700 15px 'Work Sans',sans-serif">${s[i]||i+1}</button>`).join('')}</div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${L.names.map(x=>`<button data-n="${x}" ${s.includes(x)?'style="opacity:.3"':''}>${x}</button>`).join('')}</div><div class="two" style="margin-bottom:14px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div></div>`);
+      if(show)return;
+      on('[data-seat]',e=>{const i=+e.dataset.seat;if(seats[i]){seats[i]=undefined;draw()}});
+      on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;let i=0;while(seats[i])i++;seats[i]=x;
+        if([...Array(k)].some((_,j)=>!seats[j]))return draw();
+        if(L.ok(seats)){right++;R.score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);R.hud();return later(round,1100)}
+        seats=[];draw('That breaks a clue. Try again');R.lose($('.seats'));if(R.lives<=0)later(()=>R.over(),1200)});
       on('#clr',()=>{seats=[];draw()});
-      on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);draw('The answer',L.order);later(round,2200)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);draw('The answer',L.order);R.lose();later(round,2400)});
     };
     draw();
   }
