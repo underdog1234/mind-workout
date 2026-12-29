@@ -81,12 +81,12 @@ function result(r,flow){
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
   ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
-  on('#next',()=>workout(flow.i+1,flow.list));
+  on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
   on('#end',leave);
 }
-function intro(g,text,extra,start){
+function intro(g,text,extra,start,secs){
   screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
-  on('[data-leave]',leave);on('#start',start);
+  on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;
@@ -136,7 +136,7 @@ function flashGame(done){
         app.querySelectorAll('[data-p]').forEach(b=>b.onclick=null);
         app.querySelector(`[data-p="${spot}"]`).classList.add('ok');if(+e.dataset.p!==spot)e.classList.add('no');
         $('#q').textContent=ok?'Got it':pick!==shape?'The middle was a '+shape:'The star was at the pink spot';
-        if(ok){right++;score+=Math.round(100+(700-used)/2)}
+        if(ok){right++;score+=Math.round(100+(700-used)/2)}else oops();
         tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.82:1.25)));n++;later(round,900);
       });
     }
@@ -150,7 +150,7 @@ function gridGame(done){
     if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
     const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
     const want=back?[...seq].reverse():seq;let k=0;
-    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play);
+    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play,8);
     play();
     function play(){
       screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
@@ -169,7 +169,7 @@ function gridGame(done){
         if(!ok||k===len){
           c.forEach(b=>{b.onclick=null});
           if(ok){right++;longest=Math.max(longest,len);score+=Math.round(len*100*(back?1.5:1));banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
-          else{c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
+          else{oops();c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
           n++;later(round,1500);
         }
       });
@@ -210,7 +210,7 @@ function wordGame(done){
       if(fresh&&(hidden||WORDS.has(w))){
         const longer=targets.some(t=>t!==w&&t.startsWith(w)&&!found.includes(t));
         wait=later(()=>accept(w),hidden?(longer?1200:250):1500);
-      }else if(picks.length===letters.length)wait=later(()=>{say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
+      }else if(picks.length===letters.length)wait=later(()=>{if(fresh)oops();say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
     }
     function accept(w){
       if(over)return;clear();
@@ -225,6 +225,7 @@ function wordGame(done){
       slots();say('The missing words:');$('#tiles').remove();$('#en').remove();$('.four').remove();
       $('.word').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
       on('#cont',()=>done({g:'word',score,replay,note:`${hit} of ${targets.length} words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}${replay?' Practice round.':''}`}));
+      auto('#cont',12);
     }
     on('#sh',()=>{shuffle(letters);clear()});
     on('#del',()=>{picks.pop();tiles();check()});

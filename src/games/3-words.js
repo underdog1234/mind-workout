@@ -67,7 +67,7 @@ reg('ladder','Word Ladder',3,done=>{
       on('[data-leave]',leave);
       on('[data-o]',e=>{const o=e.dataset.o;cur.push(o);moves++;
         if(o===goal){right++;score+=Math.max(100,len*120-(moves-path.length+1)*40);n++;draw2('Solved');return}
-        if(cur.length>8){cur=[path[0]];return draw('Too long. Back to the start')}draw('')});
+        if(cur.length>8){oops();cur=[path[0]];return draw('Too long. Back to the start')}draw('')});
       on('#undo',()=>{if(cur.length>1){cur.pop();moves++}draw('')});
       on('#skip',()=>{n++;cur=path;draw2('One way to do it')});
     };
@@ -127,7 +127,7 @@ reg('cross','Mini Cross',3,done=>{
     if(pos<p.k.length-1)pos++;after();
   }
   function advance(){for(let i=1;i<=put.length;i++){const n=(cur+i)%put.length;if(!solved(put[n])){cur=n;break}}pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()}
-  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw()}
+  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();if(put[cur].k.every(k=>cells[k].v))oops()}
   function end(){
     const got=put.filter(solved).length,secs=Math.round((Date.now()-t0)/1000);
     done({g:'cross',score:Math.max(0,got*150+(got===put.length?Math.max(0,300-secs):0)-help*30),note:`${got} of ${put.length} words in ${secs} seconds, ${help} hints.`});

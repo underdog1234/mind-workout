@@ -24,7 +24,7 @@ reg('firefly','Firefly Trail',0,done=>{
         f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});place();
         if(t-start<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
       requestAnimationFrame(step)},2000);
-    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;
+    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else oops();
       if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});score+=hit*(40+lvl*10);
         if(hit===k){right++;score+=100;lvl=Math.min(10,lvl+1);$('#q').textContent='All of them'}else{lvl=Math.max(1,lvl-1);$('#q').textContent=`${hit} of ${k}`}n++;later(round,1500)}});
   }
@@ -34,14 +34,14 @@ reg('hold','Hold Fire',0,done=>{
   intro('hold',`Tap the big pad for every shape, as fast as you can.<br><br>But when you see the <b>${twist('hold')?'circle':'square'}</b>, hold back.`,'',()=>{
     screen(`${bar('Quit',`1 of ${N}`)}<main><p class="q">Tap, unless it is a ${twist('hold')?'circle':'square'}</p><div class="st" id="st" style="min-height:190px"></div><p class="fb" id="fb" style="text-align:center"></p><div class="pad" style="margin-top:auto"><button class="cta" id="tap" style="min-height:150px">Tap</button></div></main>`);
     on('[data-leave]',leave);let live=null;
-    $('#tap').onpointerdown=()=>{if(!live||live.tapped)return;live.tapped=true;const ms=Date.now()-live.t;if(live.stop){slips++;$('#fb').textContent=twist('hold')?'That was a circle':'That was a square'}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
+    $('#tap').onpointerdown=()=>{if(!live||live.tapped)return;live.tapped=true;const ms=Date.now()-live.t;if(live.stop){slips++;oops();$('#fb').textContent=twist('hold')?'That was a circle':'That was a square'}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
     later(show,900);
     function show(){
       if(n===N){const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):0;return done({g:'hold',score:Math.max(0,score),note:`${hits} quick taps, ${slips} slips. Average ${avg} ms.`})}
       $('#hud').textContent=`${n+1} of ${N}`;const stop=Math.random()<.22,sq=`<rect x="15" y="15" width="70" height="70" fill="${WH}"/>`,ci=`<circle cx="50" cy="50" r="38" fill="${PK}"/>`,bad=twist('hold')?ci:sq,good=twist('hold')?sq:ci;
       live={t:Date.now(),stop,tapped:false};
       $('#st').innerHTML=svg(stop?bad:pickOne([good,`<path d="M50 10L90 85H10Z" fill="${BL}"/>`,`<path d="M50 8L92 50L50 92L8 50Z" fill="${YE}"/>`]),100,100,180);
-      later(()=>{const r=live;live=null;if(r.stop){if(!r.tapped){score+=60;$('#fb').textContent='Well held'}else score-=80}else if(r.tapped){hits++;score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else $('#fb').textContent='Too slow';
+      later(()=>{const r=live;live=null;if(r.stop){if(!r.tapped){score+=60;$('#fb').textContent='Well held'}else score-=80}else if(r.tapped){hits++;score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else{oops();$('#fb').textContent='Too slow'}
         n++;$('#st').innerHTML='';later(show,250+rnd(400))},Math.max(500,900-n*10));
     }
   });
@@ -81,7 +81,7 @@ reg('face','Name That Face',1,done=>{
     const who=order[n],opts=shuffle([who,...sample([...Array(k).keys()].filter(x=>x!==who),Math.min(3,k-1))]);
     screen(`${bar('Quit',`${n+1} of ${k}`)}<main><p class="q">Who is this?</p><p class="fb" id="fb"></p><div class="st">${face(faces[who])}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o="${o}">${names[o]}</button>`).join('')}</div></main>`);
     on('[data-leave]',leave);
-    on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');if(!ok)e.classList.add('no');else{right++;score+=150+k*20}$('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1500)});
+    on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');if(!ok){oops();e.classList.add('no')}else{right++;score+=150+k*20}$('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1500)});
   }
 });
 const ITEMS='milk bread eggs apples rice cheese butter carrots onions coffee honey bananas yoghurt chicken pasta lemons soap flour tomatoes potatoes juice jam tuna beans oats pears garlic sugar salt peas'.split(' ');
@@ -103,7 +103,7 @@ reg('shop','Shopping Run',1,done=>{
     on('[data-leave]',leave);
     on('[data-i]',e=>{const x=e.dataset.i;if(chosen.has(x))chosen.delete(x);else if(chosen.size<k)chosen.add(x);e.classList.toggle('ok',chosen.has(x));$('#fb').textContent=chosen.size<k?`Pick ${k-chosen.size} more`:'';
       if(chosen.size===k){app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;const on_=list.includes(b.dataset.i);if(chosen.has(b.dataset.i)&&!on_){b.classList.remove('ok');b.classList.add('no')}else if(on_&&!chosen.has(b.dataset.i))b.style.borderColor=PK});
-        const hit=list.filter(x=>chosen.has(x)).length;S.levels.shop=Math.max(1,Math.min(8,lvl+(hit===k?1:hit<k*.6?-1:0)));$('#fb').textContent=`${hit} of ${k}`;later(()=>done({g:'shop',score:hit*100+(hit===k?200:0),note:`${hit} of ${k} items.`}),2200)}});
+        const hit=list.filter(x=>chosen.has(x)).length;S.levels.shop=Math.max(1,Math.min(8,lvl+(hit===k?1:hit<k*.6?-1:0)));$('#fb').textContent=`${hit} of ${k}`;if(hit<k)oops();later(()=>done({g:'shop',score:hit*100+(hit===k?200:0),note:`${hit} of ${k} items.`}),2200)}});
   }
 });
 let ac;
@@ -119,7 +119,7 @@ reg('sound','Sound Steps',1,done=>{
     seq.forEach((n,j)=>later(()=>flash(n),800+j*550));
     later(()=>{$('#bn').className='banner turn';$('#bn').innerHTML=`<strong>Your turn</strong><span>${twist('sound')?'Play it backwards':'Play it back'}</span>`;b.forEach(x=>x.disabled=false)},800+seq.length*550);
     on('[data-p]',e=>{const i=+e.dataset.p;flash(i);
-      if(i!==seq[twist('sound')?seq.length-1-k:k]){b.forEach(x=>x.onclick=null);const best=seq.length-1;$('#bn').innerHTML='<strong>End of the tune</strong><span></span>';return later(()=>done({g:'sound',score:best<3?0:best*best*20,note:`You played back ${best<3?0:best} notes.`}),1400)}
+      if(i!==seq[twist('sound')?seq.length-1-k:k]){oops();b.forEach(x=>x.onclick=null);const best=seq.length-1;$('#bn').innerHTML='<strong>End of the tune</strong><span></span>';return later(()=>done({g:'sound',score:best<3?0:best*best*20,note:`You played back ${best<3?0:best} notes.`}),1400)}
       if(++k===seq.length){b.forEach(x=>x.disabled=true);if(seq.length===20)return done({g:'sound',score:8000,note:'All 20 notes.'});later(round,900)}});
   }
 });

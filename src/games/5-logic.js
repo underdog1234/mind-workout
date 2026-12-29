@@ -57,8 +57,8 @@ reg('clear','Clear the Way',5,done=>{
         <div class="two"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin-top:14px"><button class="alt" id="skip">Skip</button></div></main>`);
       on('[data-leave]',leave);
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
-      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return;
-        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return;
+      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
+        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
         c.p=p;moves++;if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
     };
@@ -94,7 +94,7 @@ reg('lineup','Logic Lineup',5,done=>{
       on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;seats.push(x);
         if(seats.length<k)return draw();
         if(L.ok(seats)){right++;n++;score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);return later(round,1100)}
-        seats=[];draw('That breaks a clue. Try again')});
+        seats=[];oops();draw('That breaks a clue. Try again')});
       on('#clr',()=>{seats=[];draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);draw('The answer',L.order);later(round,2200)});
     };

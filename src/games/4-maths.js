@@ -68,8 +68,8 @@ reg('balance','Balance',4,done=>{
       on('[data-leave]',leave);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
-        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}return draw('Not balanced yet',firstStep())}draw()});
-      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round)});
+        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}oops();return draw('Not balanced yet',firstStep())}draw()});
+      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',12)});
     };
     draw();
   }
@@ -89,11 +89,11 @@ reg('path','Number Path',4,done=>{
       on('[data-leave]',leave);
       if(show)return;
       on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return;
-        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw()});
+        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return oops();
+        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw();if(mine.reduce((a,i)=>a+v[i],0)>target)oops()});
       on('#clr',()=>{mine=[];draw()});
       on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
-        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round)});
+        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round);auto('#nxt',12)});
     };
     draw();
   }

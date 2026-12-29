@@ -82,12 +82,12 @@ function result(r,flow){
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
   ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
-  on('#next',()=>workout(flow.i+1,flow.list));
+  on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
   on('#end',leave);
 }
-function intro(g,text,extra,start){
+function intro(g,text,extra,start,secs){
   screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
-  on('[data-leave]',leave);on('#start',start);
+  on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;
@@ -137,7 +137,7 @@ function flashGame(done){
         app.querySelectorAll('[data-p]').forEach(b=>b.onclick=null);
         app.querySelector(`[data-p="${spot}"]`).classList.add('ok');if(+e.dataset.p!==spot)e.classList.add('no');
         $('#q').textContent=ok?'Got it':pick!==shape?'The middle was a '+shape:'The star was at the pink spot';
-        if(ok){right++;score+=Math.round(100+(700-used)/2)}
+        if(ok){right++;score+=Math.round(100+(700-used)/2)}else oops();
         tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.82:1.25)));n++;later(round,900);
       });
     }
@@ -151,7 +151,7 @@ function gridGame(done){
     if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
     const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
     const want=back?[...seq].reverse():seq;let k=0;
-    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play);
+    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play,8);
     play();
     function play(){
       screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
@@ -170,7 +170,7 @@ function gridGame(done){
         if(!ok||k===len){
           c.forEach(b=>{b.onclick=null});
           if(ok){right++;longest=Math.max(longest,len);score+=Math.round(len*100*(back?1.5:1));banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
-          else{c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
+          else{oops();c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
           n++;later(round,1500);
         }
       });
@@ -211,7 +211,7 @@ function wordGame(done){
       if(fresh&&(hidden||WORDS.has(w))){
         const longer=targets.some(t=>t!==w&&t.startsWith(w)&&!found.includes(t));
         wait=later(()=>accept(w),hidden?(longer?1200:250):1500);
-      }else if(picks.length===letters.length)wait=later(()=>{say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
+      }else if(picks.length===letters.length)wait=later(()=>{if(fresh)oops();say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
     }
     function accept(w){
       if(over)return;clear();
@@ -226,6 +226,7 @@ function wordGame(done){
       slots();say('The missing words:');$('#tiles').remove();$('#en').remove();$('.four').remove();
       $('.word').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
       on('#cont',()=>done({g:'word',score,replay,note:`${hit} of ${targets.length} words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}${replay?' Practice round.':''}`}));
+      auto('#cont',12);
     }
     on('#sh',()=>{shuffle(letters);clear()});
     on('#del',()=>{picks.pop();tiles();check()});
@@ -266,11 +267,11 @@ function quiz(id,done,cfg){
         const ok=i===r.answer;
         const b=o.children;if(b[r.answer])b[r.answer].classList.add('ok');if(!ok&&b[i])b[i].classList.add('no');
         if(ok){right++;streak++;score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}}
-        else{streak=0;lvl=Math.max(1,lvl-1)}
+        else{oops();streak=0;lvl=Math.max(1,lvl-1)}
         $('#fb').textContent=ok?'Right':r.why||'Not this time';n++;
         if(!ok&&r.tip){ /* wait while they read; the clock stops too */
           paused=true;o.insertAdjacentHTML('afterend',`<div class="how">${r.tip}<button class="cta" id="nxt">Got it</button></div>`);
-          on('#nxt',()=>{paused=false;next()});$('#nxt').scrollIntoView({block:'nearest'});return}
+          on('#nxt',()=>{paused=false;next()});auto('#nxt',12);$('#nxt').scrollIntoView({block:'nearest'});return}
         later(next,ok?(cfg.seconds?300:700):(cfg.seconds?900:1500));
       };
       on('[data-o]',e=>answer(+e.dataset.o));
@@ -306,7 +307,7 @@ reg('firefly','Firefly Trail',0,done=>{
         f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});place();
         if(t-start<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
       requestAnimationFrame(step)},2000);
-    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;
+    on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else oops();
       if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});score+=hit*(40+lvl*10);
         if(hit===k){right++;score+=100;lvl=Math.min(10,lvl+1);$('#q').textContent='All of them'}else{lvl=Math.max(1,lvl-1);$('#q').textContent=`${hit} of ${k}`}n++;later(round,1500)}});
   }
@@ -316,14 +317,14 @@ reg('hold','Hold Fire',0,done=>{
   intro('hold',`Tap the big pad for every shape, as fast as you can.<br><br>But when you see the <b>${twist('hold')?'circle':'square'}</b>, hold back.`,'',()=>{
     screen(`${bar('Quit',`1 of ${N}`)}<main><p class="q">Tap, unless it is a ${twist('hold')?'circle':'square'}</p><div class="st" id="st" style="min-height:190px"></div><p class="fb" id="fb" style="text-align:center"></p><div class="pad" style="margin-top:auto"><button class="cta" id="tap" style="min-height:150px">Tap</button></div></main>`);
     on('[data-leave]',leave);let live=null;
-    $('#tap').onpointerdown=()=>{if(!live||live.tapped)return;live.tapped=true;const ms=Date.now()-live.t;if(live.stop){slips++;$('#fb').textContent=twist('hold')?'That was a circle':'That was a square'}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
+    $('#tap').onpointerdown=()=>{if(!live||live.tapped)return;live.tapped=true;const ms=Date.now()-live.t;if(live.stop){slips++;oops();$('#fb').textContent=twist('hold')?'That was a circle':'That was a square'}else{times.push(ms);$('#fb').textContent=ms+' ms'}};
     later(show,900);
     function show(){
       if(n===N){const avg=times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):0;return done({g:'hold',score:Math.max(0,score),note:`${hits} quick taps, ${slips} slips. Average ${avg} ms.`})}
       $('#hud').textContent=`${n+1} of ${N}`;const stop=Math.random()<.22,sq=`<rect x="15" y="15" width="70" height="70" fill="${WH}"/>`,ci=`<circle cx="50" cy="50" r="38" fill="${PK}"/>`,bad=twist('hold')?ci:sq,good=twist('hold')?sq:ci;
       live={t:Date.now(),stop,tapped:false};
       $('#st').innerHTML=svg(stop?bad:pickOne([good,`<path d="M50 10L90 85H10Z" fill="${BL}"/>`,`<path d="M50 8L92 50L50 92L8 50Z" fill="${YE}"/>`]),100,100,180);
-      later(()=>{const r=live;live=null;if(r.stop){if(!r.tapped){score+=60;$('#fb').textContent='Well held'}else score-=80}else if(r.tapped){hits++;score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else $('#fb').textContent='Too slow';
+      later(()=>{const r=live;live=null;if(r.stop){if(!r.tapped){score+=60;$('#fb').textContent='Well held'}else score-=80}else if(r.tapped){hits++;score+=Math.max(20,Math.round((900-times[times.length-1])/6))}else{oops();$('#fb').textContent='Too slow'}
         n++;$('#st').innerHTML='';later(show,250+rnd(400))},Math.max(500,900-n*10));
     }
   });
@@ -363,7 +364,7 @@ reg('face','Name That Face',1,done=>{
     const who=order[n],opts=shuffle([who,...sample([...Array(k).keys()].filter(x=>x!==who),Math.min(3,k-1))]);
     screen(`${bar('Quit',`${n+1} of ${k}`)}<main><p class="q">Who is this?</p><p class="fb" id="fb"></p><div class="st">${face(faces[who])}</div><div class="opts" style="grid-template-columns:1fr 1fr">${opts.map(o=>`<button data-o="${o}">${names[o]}</button>`).join('')}</div></main>`);
     on('[data-leave]',leave);
-    on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');if(!ok)e.classList.add('no');else{right++;score+=150+k*20}$('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1500)});
+    on('[data-o]',e=>{app.querySelectorAll('[data-o]').forEach(b=>b.onclick=null);const ok=+e.dataset.o===who;app.querySelector(`[data-o="${who}"]`).classList.add('ok');if(!ok){oops();e.classList.add('no')}else{right++;score+=150+k*20}$('#fb').textContent=ok?'Right':'That is '+names[who];n++;later(ask,ok?700:1500)});
   }
 });
 const ITEMS='milk bread eggs apples rice cheese butter carrots onions coffee honey bananas yoghurt chicken pasta lemons soap flour tomatoes potatoes juice jam tuna beans oats pears garlic sugar salt peas'.split(' ');
@@ -385,7 +386,7 @@ reg('shop','Shopping Run',1,done=>{
     on('[data-leave]',leave);
     on('[data-i]',e=>{const x=e.dataset.i;if(chosen.has(x))chosen.delete(x);else if(chosen.size<k)chosen.add(x);e.classList.toggle('ok',chosen.has(x));$('#fb').textContent=chosen.size<k?`Pick ${k-chosen.size} more`:'';
       if(chosen.size===k){app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;const on_=list.includes(b.dataset.i);if(chosen.has(b.dataset.i)&&!on_){b.classList.remove('ok');b.classList.add('no')}else if(on_&&!chosen.has(b.dataset.i))b.style.borderColor=PK});
-        const hit=list.filter(x=>chosen.has(x)).length;S.levels.shop=Math.max(1,Math.min(8,lvl+(hit===k?1:hit<k*.6?-1:0)));$('#fb').textContent=`${hit} of ${k}`;later(()=>done({g:'shop',score:hit*100+(hit===k?200:0),note:`${hit} of ${k} items.`}),2200)}});
+        const hit=list.filter(x=>chosen.has(x)).length;S.levels.shop=Math.max(1,Math.min(8,lvl+(hit===k?1:hit<k*.6?-1:0)));$('#fb').textContent=`${hit} of ${k}`;if(hit<k)oops();later(()=>done({g:'shop',score:hit*100+(hit===k?200:0),note:`${hit} of ${k} items.`}),2200)}});
   }
 });
 let ac;
@@ -401,7 +402,7 @@ reg('sound','Sound Steps',1,done=>{
     seq.forEach((n,j)=>later(()=>flash(n),800+j*550));
     later(()=>{$('#bn').className='banner turn';$('#bn').innerHTML=`<strong>Your turn</strong><span>${twist('sound')?'Play it backwards':'Play it back'}</span>`;b.forEach(x=>x.disabled=false)},800+seq.length*550);
     on('[data-p]',e=>{const i=+e.dataset.p;flash(i);
-      if(i!==seq[twist('sound')?seq.length-1-k:k]){b.forEach(x=>x.onclick=null);const best=seq.length-1;$('#bn').innerHTML='<strong>End of the tune</strong><span></span>';return later(()=>done({g:'sound',score:best<3?0:best*best*20,note:`You played back ${best<3?0:best} notes.`}),1400)}
+      if(i!==seq[twist('sound')?seq.length-1-k:k]){oops();b.forEach(x=>x.onclick=null);const best=seq.length-1;$('#bn').innerHTML='<strong>End of the tune</strong><span></span>';return later(()=>done({g:'sound',score:best<3?0:best*best*20,note:`You played back ${best<3?0:best} notes.`}),1400)}
       if(++k===seq.length){b.forEach(x=>x.disabled=true);if(seq.length===20)return done({g:'sound',score:8000,note:'All 20 notes.'});later(round,900)}});
   }
 });
@@ -496,7 +497,7 @@ reg('ladder','Word Ladder',3,done=>{
       on('[data-leave]',leave);
       on('[data-o]',e=>{const o=e.dataset.o;cur.push(o);moves++;
         if(o===goal){right++;score+=Math.max(100,len*120-(moves-path.length+1)*40);n++;draw2('Solved');return}
-        if(cur.length>8){cur=[path[0]];return draw('Too long. Back to the start')}draw('')});
+        if(cur.length>8){oops();cur=[path[0]];return draw('Too long. Back to the start')}draw('')});
       on('#undo',()=>{if(cur.length>1){cur.pop();moves++}draw('')});
       on('#skip',()=>{n++;cur=path;draw2('One way to do it')});
     };
@@ -556,7 +557,7 @@ reg('cross','Mini Cross',3,done=>{
     if(pos<p.k.length-1)pos++;after();
   }
   function advance(){for(let i=1;i<=put.length;i++){const n=(cur+i)%put.length;if(!solved(put[n])){cur=n;break}}pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()}
-  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw()}
+  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();if(put[cur].k.every(k=>cells[k].v))oops()}
   function end(){
     const got=put.filter(solved).length,secs=Math.round((Date.now()-t0)/1000);
     done({g:'cross',score:Math.max(0,got*150+(got===put.length?Math.max(0,300-secs):0)-help*30),note:`${got} of ${put.length} words in ${secs} seconds, ${help} hints.`});
@@ -632,8 +633,8 @@ reg('balance','Balance',4,done=>{
       on('[data-leave]',leave);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
-        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}return draw('Not balanced yet',firstStep())}draw()});
-      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round)});
+        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}oops();return draw('Not balanced yet',firstStep())}draw()});
+      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round);auto('#nxt',12)});
     };
     draw();
   }
@@ -653,11 +654,11 @@ reg('path','Number Path',4,done=>{
       on('[data-leave]',leave);
       if(show)return;
       on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return;
-        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw()});
+        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return oops();
+        if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw();if(mine.reduce((a,i)=>a+v[i],0)>target)oops()});
       on('#clr',()=>{mine=[];draw()});
       on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
-        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round)});
+        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round);auto('#nxt',12)});
     };
     draw();
   }
@@ -721,8 +722,8 @@ reg('clear','Clear the Way',5,done=>{
         <div class="two"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin-top:14px"><button class="alt" id="skip">Skip</button></div></main>`);
       on('[data-leave]',leave);
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
-      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return;
-        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return;
+      on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
+        const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
         c.p=p;moves++;if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
     };
@@ -758,7 +759,7 @@ reg('lineup','Logic Lineup',5,done=>{
       on('[data-n]',e=>{const x=e.dataset.n;if(seats.includes(x))return;seats.push(x);
         if(seats.length<k)return draw();
         if(L.ok(seats)){right++;n++;score+=k*80+Math.max(0,120-Math.round((Date.now()-t0)/1000));lvl=Math.min(8,lvl+1);draw('Solved',seats);return later(round,1100)}
-        seats=[];draw('That breaks a clue. Try again')});
+        seats=[];oops();draw('That breaks a clue. Try again')});
       on('#clr',()=>{seats=[];draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);draw('The answer',L.order);later(round,2200)});
     };
@@ -787,6 +788,7 @@ const CHECKS=[['rt','Reaction time','ms',-1],['span','Digits backwards','digits'
 function checkup(){
   enter();from=progress;
   const res={m:month(),d:today()};
+  const onward=(label,f)=>{app.querySelector('main').insertAdjacentHTML('beforeend',`<div class="pad" style="margin-top:14px"><button class="cta" id="onward">${label}</button></div>`);on('#onward',f);$('#onward').scrollIntoView({block:'nearest'})};
   const page=(title,text,go)=>{screen(`${bar('Quit')}<main><div class="center pad"><h1>${title}</h1><p style="margin-top:16px;font-size:18px">${text}</p></div><div class="pad" style="margin-top:auto"><button class="cta" id="start">Start</button></div></main>`);on('[data-leave]',leave);on('#start',go)};
   page('Monthly check-up','Three short tests, about three minutes. You only see them once a month, so practice cannot inflate them. Do them when you are fresh.',reaction);
   function reaction(){
@@ -795,9 +797,9 @@ function checkup(){
       screen(`${bar('Quit',`${times.length+1} of 5`)}<main><p class="q">Tap when it turns pink</p><p class="fb" id="fb"></p><div class="pad" style="margin-top:auto"><button id="pad" style="width:100%;height:55vh;background:var(--panel)" aria-label="Reaction pad"></button></div></main>`);
       on('[data-leave]',leave);let t0=0;
       later(()=>{$('#pad').style.background=PK;t0=performance.now()},1200+rnd(2500));
-      $('#pad').onpointerdown=()=>{$('#pad').onpointerdown=null;if(!t0){$('#fb').textContent='Too soon';return later(trial,900)}
+      $('#pad').onpointerdown=()=>{$('#pad').onpointerdown=null;if(!t0){oops();$('#fb').textContent='Too soon';return onward('Try again',trial)}
         times.push(Math.round(performance.now()-t0));$('#fb').textContent=times[times.length-1]+' ms';
-        later(()=>{if(times.length<5)return trial();res.rt=[...times].sort((a,b)=>a-b)[2];page('Digits backwards','Digits appear one at a time. Type them in reverse order.',digits)},900)};
+        onward('Next',()=>{if(times.length<5)return trial();res.rt=[...times].sort((a,b)=>a-b)[2];page('Digits backwards','Digits appear one at a time. Type them in reverse order.',digits)})};
     };
     trial();
   }
@@ -812,8 +814,8 @@ function checkup(){
       later(()=>{$('#q').textContent='Type them backwards';$('#opts').innerHTML=[1,2,3,4,5,6,7,8,9,'',0].map(d=>d===''?'<span></span>':`<button data-d="${d}">${d}</button>`).join('');
         on('[data-d]',e=>{typed+=e.dataset.d;$('#st').textContent=typed;if(typed.length<len)return;
           app.querySelectorAll('[data-d]').forEach(b=>b.onclick=null);const ok=typed===want;$('#fb').textContent=ok?'Right':'It was '+want;
-          if(ok){best=len;len++;miss=0}else miss++;
-          later(()=>{if(miss<2&&len<=9)return trial();res.span=best;page('Symbol match','Tap Same if the two symbols match, or Different. As many as you can in 45 seconds.',match)},1100)})},700+len*1000);
+          if(ok){best=len;len++;miss=0}else{miss++;oops()}
+          onward('Next',()=>{if(miss<2&&len<=9)return trial();res.span=best;page('Symbol match','Tap Same if the two symbols match, or Different. As many as you can in 45 seconds.',match)})})},700+len*1000);
     };
     trial();
   }
@@ -823,7 +825,7 @@ function checkup(){
     on('[data-leave]',leave);let same;
     const next=()=>{const a=rnd(6);same=Math.random()<.5;const b=same?a:(a+1+rnd(5))%6;$('#st').innerHTML=[a,b].map(x=>svg(`<g fill="${WH}">${SYM[x]}</g>`,100,100,110)).join('')};
     const tick=()=>{if(!document.hidden)left--;if(left<=0)return end();$('#hud').textContent=left+'s';later(tick,1000)};
-    on('[data-a]',e=>{if(!!+e.dataset.a===same){right++;$('#fb').textContent='Right'}else{wrong++;$('#fb').textContent='No'}next()});
+    on('[data-a]',e=>{if(!!+e.dataset.a===same){right++;$('#fb').textContent='Right'}else{wrong++;oops();$('#fb').textContent='No'}next()});
     later(tick,1000);next();
     function end(){
       res.match=Math.max(0,right-wrong);
@@ -912,6 +914,30 @@ clear:['Work backwards: what blocks the pink one, and what blocks that?','Long b
 lineup:['Use "at one end" and "just left of" clues first. They pin the most down.','Treat two people who sit together as one block.']};
 const tipBox=g=>`<div class="how"><b>How to get better</b><ul>${TIPS[g].map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
 const oneTip=g=>TIPS[g][S.sessions.filter(x=>x.g===g).length%TIPS[g].length];
+/* ---------- feel: every tap is acknowledged, mistakes are unmistakable ---------- */
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+function oops(){
+  buzz([70,50,70]);
+  app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');
+  setTimeout(()=>app.classList.remove('shake'),450);
+  const f=document.createElement('div');f.className='redflash';f.innerHTML='<b>✕</b>';document.body.append(f);setTimeout(()=>f.remove(),550);
+}
+function ripple(e){
+  const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||!e.isTrusted)return;
+  buzz(15);
+  const r=b.getBoundingClientRect(),d=document.createElement('i');d.className='ripple';
+  d.style.left=(e.clientX||r.left+r.width/2)+'px';d.style.top=(e.clientY||r.top+r.height/2)+'px';
+  document.body.append(d);setTimeout(()=>d.remove(),400);
+}
+/* in a game react the instant a finger lands; in menus wait for a real tap, so scrolling stays quiet */
+addEventListener('pointerdown',e=>{if(inGame)ripple(e)},true);
+addEventListener('click',e=>{if(!inGame)ripple(e)},true);
+/* press a button by itself after a few seconds; tapping it sooner still works */
+function auto(sel,secs){
+  const b=$(sel);if(!b)return;const label=b.textContent;
+  const tick=()=>{if(!b.isConnected)return;if(secs<=0)return b.click();b.textContent=`${label} · ${secs}`;if(!document.hidden)secs--;later(tick,1000)};
+  tick();
+}
 
 /* ---------- today's workout: four skills, longest unplayed first ---------- */
 function plan(){

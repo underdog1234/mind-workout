@@ -20,6 +20,7 @@ const CHECKS=[['rt','Reaction time','ms',-1],['span','Digits backwards','digits'
 function checkup(){
   enter();from=progress;
   const res={m:month(),d:today()};
+  const onward=(label,f)=>{app.querySelector('main').insertAdjacentHTML('beforeend',`<div class="pad" style="margin-top:14px"><button class="cta" id="onward">${label}</button></div>`);on('#onward',f);$('#onward').scrollIntoView({block:'nearest'})};
   const page=(title,text,go)=>{screen(`${bar('Quit')}<main><div class="center pad"><h1>${title}</h1><p style="margin-top:16px;font-size:18px">${text}</p></div><div class="pad" style="margin-top:auto"><button class="cta" id="start">Start</button></div></main>`);on('[data-leave]',leave);on('#start',go)};
   page('Monthly check-up','Three short tests, about three minutes. You only see them once a month, so practice cannot inflate them. Do them when you are fresh.',reaction);
   function reaction(){
@@ -28,9 +29,9 @@ function checkup(){
       screen(`${bar('Quit',`${times.length+1} of 5`)}<main><p class="q">Tap when it turns pink</p><p class="fb" id="fb"></p><div class="pad" style="margin-top:auto"><button id="pad" style="width:100%;height:55vh;background:var(--panel)" aria-label="Reaction pad"></button></div></main>`);
       on('[data-leave]',leave);let t0=0;
       later(()=>{$('#pad').style.background=PK;t0=performance.now()},1200+rnd(2500));
-      $('#pad').onpointerdown=()=>{$('#pad').onpointerdown=null;if(!t0){$('#fb').textContent='Too soon';return later(trial,900)}
+      $('#pad').onpointerdown=()=>{$('#pad').onpointerdown=null;if(!t0){oops();$('#fb').textContent='Too soon';return onward('Try again',trial)}
         times.push(Math.round(performance.now()-t0));$('#fb').textContent=times[times.length-1]+' ms';
-        later(()=>{if(times.length<5)return trial();res.rt=[...times].sort((a,b)=>a-b)[2];page('Digits backwards','Digits appear one at a time. Type them in reverse order.',digits)},900)};
+        onward('Next',()=>{if(times.length<5)return trial();res.rt=[...times].sort((a,b)=>a-b)[2];page('Digits backwards','Digits appear one at a time. Type them in reverse order.',digits)})};
     };
     trial();
   }
@@ -45,8 +46,8 @@ function checkup(){
       later(()=>{$('#q').textContent='Type them backwards';$('#opts').innerHTML=[1,2,3,4,5,6,7,8,9,'',0].map(d=>d===''?'<span></span>':`<button data-d="${d}">${d}</button>`).join('');
         on('[data-d]',e=>{typed+=e.dataset.d;$('#st').textContent=typed;if(typed.length<len)return;
           app.querySelectorAll('[data-d]').forEach(b=>b.onclick=null);const ok=typed===want;$('#fb').textContent=ok?'Right':'It was '+want;
-          if(ok){best=len;len++;miss=0}else miss++;
-          later(()=>{if(miss<2&&len<=9)return trial();res.span=best;page('Symbol match','Tap Same if the two symbols match, or Different. As many as you can in 45 seconds.',match)},1100)})},700+len*1000);
+          if(ok){best=len;len++;miss=0}else{miss++;oops()}
+          onward('Next',()=>{if(miss<2&&len<=9)return trial();res.span=best;page('Symbol match','Tap Same if the two symbols match, or Different. As many as you can in 45 seconds.',match)})})},700+len*1000);
     };
     trial();
   }
@@ -56,7 +57,7 @@ function checkup(){
     on('[data-leave]',leave);let same;
     const next=()=>{const a=rnd(6);same=Math.random()<.5;const b=same?a:(a+1+rnd(5))%6;$('#st').innerHTML=[a,b].map(x=>svg(`<g fill="${WH}">${SYM[x]}</g>`,100,100,110)).join('')};
     const tick=()=>{if(!document.hidden)left--;if(left<=0)return end();$('#hud').textContent=left+'s';later(tick,1000)};
-    on('[data-a]',e=>{if(!!+e.dataset.a===same){right++;$('#fb').textContent='Right'}else{wrong++;$('#fb').textContent='No'}next()});
+    on('[data-a]',e=>{if(!!+e.dataset.a===same){right++;$('#fb').textContent='Right'}else{wrong++;oops();$('#fb').textContent='No'}next()});
     later(tick,1000);next();
     function end(){
       res.match=Math.max(0,right-wrong);

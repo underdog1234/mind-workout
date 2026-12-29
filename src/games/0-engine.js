@@ -27,11 +27,11 @@ function quiz(id,done,cfg){
         const ok=i===r.answer;
         const b=o.children;if(b[r.answer])b[r.answer].classList.add('ok');if(!ok&&b[i])b[i].classList.add('no');
         if(ok){right++;streak++;score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}}
-        else{streak=0;lvl=Math.max(1,lvl-1)}
+        else{oops();streak=0;lvl=Math.max(1,lvl-1)}
         $('#fb').textContent=ok?'Right':r.why||'Not this time';n++;
         if(!ok&&r.tip){ /* wait while they read; the clock stops too */
           paused=true;o.insertAdjacentHTML('afterend',`<div class="how">${r.tip}<button class="cta" id="nxt">Got it</button></div>`);
-          on('#nxt',()=>{paused=false;next()});$('#nxt').scrollIntoView({block:'nearest'});return}
+          on('#nxt',()=>{paused=false;next()});auto('#nxt',12);$('#nxt').scrollIntoView({block:'nearest'});return}
         later(next,ok?(cfg.seconds?300:700):(cfg.seconds?900:1500));
       };
       on('[data-o]',e=>answer(+e.dataset.o));

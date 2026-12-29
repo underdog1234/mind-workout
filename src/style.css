@@ -111,3 +111,12 @@ select{width:100%;min-height:48px;margin-top:14px;background:var(--panel);color:
 .how{margin:16px 24px 0;padding:12px 14px;background:var(--panel);border-left:4px solid var(--b);font-size:15px;line-height:1.5;text-align:left}
 .how ul{margin:6px 0 0 18px}.how li+li{margin-top:6px}
 .how .cta{margin-top:14px;min-height:50px;font-size:18px}
+button:active:not(:disabled){scale:.93;filter:brightness(1.45)}
+.ripple{position:fixed;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;border:4px solid var(--w);pointer-events:none;z-index:9;animation:ripple .4s ease-out forwards}
+@keyframes ripple{from{scale:.3;opacity:.9}to{scale:1.3;opacity:0}}
+.redflash{position:fixed;inset:0;pointer-events:none;z-index:8;display:flex;align-items:center;justify-content:center;background:rgba(255,30,40,.28);box-shadow:inset 0 0 0 10px #ff2b36,inset 0 0 70px #ff2b36;animation:fade .55s ease-in forwards}
+.redflash b{font:700 130px/1 system-ui,sans-serif;color:#ff2b36;text-shadow:0 0 16px #000}
+@keyframes fade{60%{opacity:1}to{opacity:0}}
+#app.shake{animation:shake .42s}
+@keyframes shake{15%,55%{translate:-14px 0}35%,75%{translate:14px 0}90%{translate:-5px 0}}
+@media(prefers-reduced-motion:reduce){#app.shake,.ripple{animation:none}.ripple{display:none}}
