@@ -1,0 +1,15 @@
+# The free reminder server. Cloudflare builds and deploys it from this file.
+name = "mind-workout"
+main = "server/cloud/worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "REMINDERS"
+class_name = "Reminders"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Reminders"]
+
+[triggers]
+crons = ["*/15 * * * *"]
