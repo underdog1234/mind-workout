@@ -2,42 +2,43 @@ name: Daily reminder
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7 0 * * *'
-    - cron: '7 1 * * *'
-    - cron: '7 2 * * *'
-    - cron: '7 3 * * *'
-    - cron: '7 4 * * *'
-    - cron: '7 5 * * *'
-    - cron: '7 6 * * *'
-    - cron: '7 7 * * *'
-    - cron: '7 8 * * *'
-    - cron: '7 9 * * *'
-    - cron: '7 10 * * *'
-    - cron: '7 11 * * *'
-    - cron: '7 12 * * *'
-    - cron: '7 13 * * *'
-    - cron: '7 14 * * *'
-    - cron: '7 15 * * *'
-    - cron: '7 16 * * *'
-    - cron: '7 17 * * *'
-    - cron: '7 18 * * *'
-    - cron: '7 19 * * *'
-    - cron: '7 20 * * *'
-    - cron: '7 21 * * *'
-    - cron: '7 22 * * *'
-    - cron: '7 23 * * *'
+    - cron: '7,22,37,52 * * * *'
 permissions:
   contents: read
+concurrency:
+  group: daily-reminder
 jobs:
   send:
     runs-on: ubuntu-latest
+    env:
+      TEST: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save web-push@3.6.7
-      - run: node server/remind.js
+      - id: time
+        run: node server/remind.js due
         env:
           REMINDER: ${{ secrets.REMINDER }}
-          CRON: ${{ github.event.schedule }}
+      # A small marker in the cache records that today's reminder has gone.
+      - id: sent
+        if: steps.time.outputs.due == 'true' && env.TEST != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: sent.txt
+          key: reminder-sent-${{ steps.time.outputs.day }}
+          lookup-only: true
+      - id: send
+        if: steps.time.outputs.due == 'true' && steps.sent.outputs.cache-hit != 'true'
+        run: |
+          npm install --no-save web-push@3.6.7
+          node server/remind.js send
+          echo sent > sent.txt
+        env:
+          REMINDER: ${{ secrets.REMINDER }}
+      - if: steps.send.outcome == 'success' && env.TEST != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: sent.txt
+          key: reminder-sent-${{ steps.time.outputs.day }}
