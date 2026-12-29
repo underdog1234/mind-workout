@@ -1,3 +1,4 @@
 src/node_modules/
 src/preview.html
 src/package-lock.json
+.wrangler/

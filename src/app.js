@@ -353,5 +353,5 @@ function more(){
     S=Object.assign(blank(),d);save();looks();home();
   });
 }
-looks();home();
+looks();home();refreshReminder();
 })();
