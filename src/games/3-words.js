@@ -61,7 +61,9 @@ reg('ladder','Word Ladder',3,done=>{
     const draw=msg=>{
       const w=cur[cur.length-1];
       const opts=near(w).filter(x=>!cur.includes(x));
-      const next=path[path.indexOf(w)+1];
+      /* always offer one word that gets closer to the goal */
+      const dist={[goal]:0},queue=[goal];for(let i=0;i<queue.length;i++)near(queue[i]).forEach(x=>{if(!(x in dist)&&!cur.includes(x)){dist[x]=dist[queue[i]]+1;queue.push(x)}});
+      const next=opts.filter(x=>x in dist).sort((a,b)=>dist[a]-dist[b])[0];
       const show=shuffle([...new Set([...(next?[next]:[]),...sample(opts,6)])]).slice(0,6);
       screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Reach ${goal.toUpperCase()}</p><p class="fb">${msg}</p><div class="st huge" style="font-size:32px">${cur.map(c=>c.toUpperCase()).join('<br>')}<br><span style="color:var(--dim)">…${goal.toUpperCase()}</span></div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${show.map(o=>`<button data-o="${o}">${o.toUpperCase()}</button>`).join('')}</div><div class="two"><button class="alt" id="undo">Step back</button><button class="alt" id="skip">Skip</button></div></main>`);
       on('[data-leave]',leave);
@@ -127,7 +129,9 @@ reg('cross','Mini Cross',3,done=>{
     if(pos<p.k.length-1)pos++;after();
   }
   function advance(){for(let i=1;i<=put.length;i++){const n=(cur+i)%put.length;if(!solved(put[n])){cur=n;break}}pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()}
-  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();if(put[cur].k.every(k=>cells[k].v))oops()}
+  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();
+    /* one flash for a wrong word, not one for every letter typed after it */
+    const full=put[cur].k.every(k=>cells[k].v);if(full&&!put[cur].told)oops();put[cur].told=full}
   function end(){
     const got=put.filter(solved).length,secs=Math.round((Date.now()-t0)/1000);
     done({g:'cross',score:Math.max(0,got*150+(got===put.length?Math.max(0,300-secs):0)-help*30),note:`${got} of ${put.length} words in ${secs} seconds, ${help} hints.`});

@@ -10,9 +10,13 @@ const G={},PLAY={};
 const reg=(id,name,skill,play)=>{G[id]=[name,SKILLS[skill],skill];PLAY[id]=play};
 const rnd=n=>Math.random()*n|0, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* timers that die with the screen */
-let timers=[],token=0;
-const later=(f,ms)=>{const t=token,id=setTimeout(()=>{if(t===token)f()},ms);timers.push(id);return id};
-const screen=html=>{token++;timers.forEach(clearTimeout);timers=[];document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
+/* they also stop while the app is in the background, so nothing happens while you are away */
+const timers=new Set();let token=0;
+const run=t=>{t.at=Date.now();t.id=setTimeout(()=>{timers.delete(t);t.f()},t.left)};
+const later=(f,ms)=>{const t={f,left:ms};timers.add(t);if(!document.hidden)run(t);return t};
+const cancel=t=>{if(t){clearTimeout(t.id);timers.delete(t)}};
+document.addEventListener('visibilitychange',()=>timers.forEach(t=>{clearTimeout(t.id);if(document.hidden){if(t.at)t.left=Math.max(0,t.left-(Date.now()-t.at));t.at=0}else{t.left+=800;run(t)}}));
+const screen=html=>{token++;[...timers].forEach(cancel);document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
 const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
 /* dates and streaks */
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -34,34 +38,43 @@ function streaks(){
 function greeting(){
   const s=streaks();
   if(!S.sessions.length)return'Welcome. Four short games to set your starting point.';
+  const left=plan().length-doneToday().length;
+  if(!s.done&&left<plan().length)return left===1?'One game to go.':left+' games to go. Pick up where you left off.';
   if(s.done)return['Done for today. Nice work.','That’s today’s workout in the bag.','Your brain got its stretch today.'][dayNum(today())%3];
   if(s.saving)return'You missed yesterday. Play today and your streak is safe.';
-  if(!s.now)return'Good to see you again. A new streak starts today.';
+  if(!s.now)return S.days.length?'Good to see you again. A new streak starts today.':'Four short games make your first day.';
   if(s.now>=7)return s.now+' days running. That is real commitment.';
   return'Keep it going. Today makes '+(s.now+1)+'.';
 }
+const playedToday=g=>S.sessions.some(x=>x.g===g&&x.d===today());
+const doneToday=()=>plan().filter(playedToday);
 /* navigation */
 const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['games','Games'],['progress','Progress'],['more','More']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
-const wireNav=()=>on('[data-go]',e=>({home,games,progress,more})[e.dataset.go]());
-let inGame=false,from=null;
+let inGame=false,from=null,onTab=false,tab=null;
+/* one history step for the other tabs, so the phone's Back button returns to Today */
+const wireNav=()=>on('[data-go]',e=>{const k=e.dataset.go;
+  if(k==='home'){if(onTab){history.back();return}return home()}
+  tab={games,progress,more}[k];if(!onTab){onTab=true;try{history.pushState({t:1},'')}catch(x){}}tab()});
 try{history.replaceState({h:1},'')}catch(e){}
-addEventListener('popstate',()=>{inGame=false;(from||home)()});
+addEventListener('popstate',e=>{inGame=false;if(e.state&&e.state.t&&tab){tab()}else{onTab=false;home()}});
 const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e){}}};
 const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}(from||home)()};
 const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
 function home(){
   inGame=false;
   const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay).reduce((m,x)=>Math.max(m,x.score),0);
+  const list=plan(),done=doneToday(),todays=g=>{const x=S.sessions.find(x=>x.g===g&&x.d===today());return x?'<b class="badge">✓ '+x.score.toLocaleString()+'</b>':''};
+  const label=s.done?'Play again':done.length&&done.length<list.length?`Carry on: ${list.length-done.length} to go`:'Start day '+(s.now+1);
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
-  <ul class="games">${plan().map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
-  <div class="pad"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div>
+  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
+  <div class="pad"><button class="cta" id="go">${label}</button></div>
   <p class="msg" style="margin-top:20px"><button data-g="${thisTwist()[0]}" style="text-align:left"><span class="badge">This week’s twist:</span> ${G[thisTwist()[0]][0]}. ${thisTwist()[1]}</button></p>
   ${checkDue()?'<div class="pad" style="margin-top:16px"><button class="alt" id="ck">Monthly check-up is ready</button></div>':''}</main>${nav('home')}`);
   wireNav();
   on('#ck',checkup);
-  on('#go',()=>{from=home;workout(0,plan())});
+  on('#go',()=>{from=home;const rest=list.filter(g=>!playedToday(g));workout(0,rest.length?rest:list)});
   on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,list){
@@ -69,29 +82,32 @@ function workout(i,list){
   PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
+  r.replay=r.replay||playedToday(r.g);
   const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
   if(twist(r.g))r.note='Twist week. '+r.note;
   S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
   const lastOne=flow&&flow.i===flow.list.length-1;
-  if(lastOne&&!S.days.includes(today()))S.days.push(today());
+  const finished=!S.days.includes(today())&&plan().every(playedToday);
+  if(finished)S.days.push(today());
   save();markPlayed();
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
-  ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
+  ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  if(typeof text==='function')text=text();
+  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;
-  const t={};S.sessions.filter(x=>x.d===today()).forEach(x=>{t[x.g]=Math.max(t[x.g]||0,x.score)});
-  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · replay':'Play'}</span></button></li>`;
+  const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
+  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
@@ -145,7 +161,7 @@ function flashGame(done){
 /* ---------- Grid Echo ---------- */
 function gridGame(done){
   const N=8;let n=0,len=(S.levels.grid||1)+2,score=0,right=0,longest=0;
-  intro('grid','Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.','',round);
+  intro('grid',()=>'Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, '+(twist('grid')?'tap them <b>backwards</b>, last one first.':'tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.'),'',round);
   function round(){
     if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
     const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
@@ -199,7 +215,7 @@ function wordGame(done){
     const slots=()=>$('#slots').innerHTML=targets.map((w,n)=>{const got=found.includes(w);return`<li class="${got?'got':over?'missed':''}" data-w="${n}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</div></li>`}).join('');
     const say=t=>$('#q').textContent=t;
     const typed=()=>picks.map(i=>letters[i]).join('');
-    const stop=()=>{clearTimeout(wait);wait=0};
+    const stop=()=>{cancel(wait);wait=0};
     const tiles=()=>{$('#tiles').innerHTML=letters.map((ch,i)=>`<button data-l="${i}" ${picks.includes(i)?'disabled':''}>${ch.toUpperCase()}</button>`).join('');on('[data-l]',e=>pick(+e.dataset.l));$('#en').textContent=typed().toUpperCase()};
     const pick=i=>{picks.push(i);tiles();check()};
     const clear=()=>{stop();picks=[];tiles()};
@@ -288,11 +304,18 @@ function chart(el,data,base){
 }
 /* ---------- backup ---------- */
 function more(){
-  screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
+  <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version __VER__</p>
+  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
   </div></main>${nav('more')}`);
   wireNav();reminderSection();
+  const flags=()=>{$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  on('#vib',()=>{S.vib=S.vib===false;save();flags()});on('#snd',()=>{S.snd=S.snd===false;save();flags()});
+  on('#vt',()=>{let ok=false;try{ok=!!navigator.vibrate&&navigator.vibrate([400,150,400])}catch(e){}
+    $('#vm').textContent=ok?'Two long buzzes were sent. If you felt nothing, turn on vibration and touch feedback in your phone settings, and turn off Battery Saver and Do Not Disturb.':'This browser refused to vibrate.'});
   on('#cp',()=>{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#cp').textContent='Copied').catch(()=>{$('#cp').textContent='Selected. Now copy it'})});
   let armed=false;
   on('#do',()=>{
