@@ -69,7 +69,7 @@ function home(){
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
-  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
+  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${icon(g)}${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
   <div class="pad"><button class="cta" id="go">${label}</button></div>
   <p class="msg" style="margin-top:20px"><button data-g="${thisTwist()[0]}" style="text-align:left"><span class="badge">This week’s twist:</span> ${G[thisTwist()[0]][0]}. ${thisTwist()[1]}</button></p>
   ${checkDue()?'<div class="pad" style="margin-top:16px"><button class="alt" id="ck">Monthly check-up is ready</button></div>':''}</main>${nav('home')}`);
@@ -94,22 +94,27 @@ function result(r,flow){
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
-  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  ${(lastOne||finished)&&MILES[streaks().now]?`<p class="mile">🏅 ${MILES[streaks().now]}</p>`:''}
   ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
-  on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
+  on('#next',()=>workout(flow.i+1,flow.list));
+  if(pb||(finished&&MILES[streaks().now])){confetti();cheer();setTimeout(cheer,260)}
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
-  live=null;
+  live=null;$('.confetti')?.remove();
   if(typeof text==='function')text=text();
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
-  on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
+  /* the rules are shown the first time only; after that they fold away */
+  S.read??=[];const known=S.read.includes(g);
+  const rules=`<p style="margin-top:16px;font-size:18px">${text}</p>`;
+  screen(`${bar('Back')}<main><div class="center pad"><p class="bigicon">${icon(g)}</p><h1>${G[g][0]}</h1>${known?'':rules}${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${known?`<details class="help pad"><summary>How to play</summary>${rules}${tipBox(g)}</details>`:`<details class="help pad"><summary>Tips to get better</summary>${tipBox(g)}</details>`}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  on('#start',()=>{if(!known){S.read.push(g);save()}start()});on('[data-leave]',leave);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;live=null;
   const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
-  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
+  const row=g=>`<li><button data-g="${g}">${icon(g)}${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
@@ -129,7 +134,7 @@ function newRun(finish){
   R.over=()=>{if(R.lives<=0)R.end('Out of lives.');else if(capped&&secs()>=CAP)R.end('That is your two minutes.');return R.done};
   R.left=()=>Math.max(0,Math.ceil(CAP-secs()));
   R.lose=el=>{R.lives--;oops(el);R.hud()};
-  R.hud=()=>{const h=$('#hud');if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
+  let shown=0;R.hud=()=>{const h=$('#hud');if(h&&R.score>shown){shown=R.score;cheer();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop')}if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
   R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div>${html}`);
     on('[data-leave]',()=>{R.done=true;clearInterval(iv);live=null;leave()});on('[data-fin]',()=>R.end('You finished early.'));R.hud()};
   /* a long puzzle cannot hold the workout up for ever */
@@ -276,8 +281,8 @@ const svg=(inner,w=100,h=100,px)=>`<svg viewBox="0 0 ${w} ${h}" width="${px||w}"
 /* make(level,i) -> {q, stage, options:[html], answer:index, cols, show:{html,ms,q}, limit, why, tip}
    A level goes up after two right in a row. Past level 10, time limits keep shrinking, so a run always ends. */
 function quiz(id,done,cfg){
-  let n=0,lvl=warm(id),right=0,streak=0,R;
-  const finish=why=>{S.levels[id]=lvl;done({g:id,score:R.score,note:`${right} right. Level ${lvl}. ${why}`})};
+  let n=0,lvl=warm(id),right=0,streak=0,R;const missed=[];
+  const finish=why=>{S.levels[id]=lvl;done({g:id,score:R.score,missed:missed.slice(-3),note:`${right} right. Level ${lvl}. ${why}`})};
   function next(){
     if(R.over())return;
     const r=cfg.make(lvl,n);
@@ -300,6 +305,8 @@ function quiz(id,done,cfg){
           $('#fb').textContent='Right';return later(next,limit?350:600)}
         streak=0;lvl=Math.max(1,lvl-1);
         if(b[i])b[i].classList.add('no');
+        const said=b[r.answer]?.textContent.trim(),asked=$('#st').textContent.replace(/\s+/g,' ').trim();
+        if(!r.noRecap&&(r.recap||said))missed.push(r.recap||`${asked&&asked.length<90&&asked.length>2?asked:r.q}: <b>${said}</b>`);
         R.lose(b[i]||b[r.answer]);$('#fb').classList.add('bad');
         $('#fb').textContent=(i<0?'Out of time. ':'')+(r.why||'The right one is highlighted');
         if(r.tip){ /* wait while they read */
@@ -374,7 +381,7 @@ let codeKey=[];
 q('code','Code Match',0,{text:'A key shows which number goes with each shape. Find the shape in the key and tap its number before the bar runs out.',make:(l,i)=>{
   if(!i)codeKey=sample([1,2,3,4,5,6,7,8,9],6);
   const k=Math.min(6,4+(l>2)+(l>4)),s=rnd(k);
-  return{q:'Which number?',cols:3,answer:s,limit:Math.max(2200,7000-l*450),stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
+  return{recap:'',noRecap:1,q:'Which number?',cols:3,answer:s,limit:Math.max(2200,7000-l*450),stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
 /* memory */
 let trail=[];
 q('back','Step Back',1,{text:'Shapes appear one at a time. Is this one the same as the shape 2 before it? Tap Same or Different. As you improve, it looks further back.',make:(l,i)=>{
@@ -384,7 +391,7 @@ q('back','Step Back',1,{text:'Shapes appear one at a time. Is this one the same 
   const match=Math.random()<.35,target=trail[trail.length-n];
   let s=match?target:rnd(6);if(!match&&s===target)s=(s+1)%6;
   const lead=i?null:trail.slice(0,n);trail.push(s);
-  return{q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
+  return{recap:'',noRecap:1,q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
     stage:svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,170),
     show:lead&&{q:'Remember these, in order',ms:n*1100+600,html:`<div class="lead">${lead.map((x,k)=>`<figure>${svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,72)}<figcaption>${k+1}</figcaption></figure>`).join('')}</div>`}}}});
 const NAMES='Aroha Ben Chloe Dev Ella Finn Grace Hemi Isla Jack Kiri Liam Mia Nikau Olive Priya Quinn Ravi Sofia Tane Uma Vince Wiremu Zara Mason Leilani Oscar Ruby'.split(' ');
@@ -467,22 +474,22 @@ let rule=0;
 q('lane','Switch Lane',2,{text:'Each card belongs behind one of two doors. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
   if(!i)rule=0;else if(Math.random()<.15+l*.04)rule^=1;
   const shape=rnd(2),col=rnd(2),sw=twist('lane'),ans=(rule?col:shape)^sw;
-  return{q:rule?'Sort by COLOUR':'Sort by SHAPE',answer:ans,limit:Math.max(1600,4200-l*260),why:rule?'This one was about colour':'This one was about shape',
-    stage:svg(SHP[shape?'circle':'triangle'](col?PK:BL),100,100,160),
-    cls:'doors',options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70)+'<small>Blue triangle</small>',svg(SHP.circle(PK),100,100,70)+'<small>Pink circle</small>'])}}});
+  return{recap:'',noRecap:1,q:rule?'Sort by COLOUR':'Sort by SHAPE',answer:ans,limit:Math.max(1600,4200-l*260),why:rule?'This one was about colour':'This one was about shape',
+    stage:svg(SHP[shape?'circle':'triangle'](paint(col?PK:BL)),100,100,160)+(S.pat?`<p class="name">${col?'Pink':'Blue'} ${shape?'circle':'triangle'}</p>`:''),
+    cls:'doors',options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70)+'<small>Blue triangle</small>',svg(SHP.circle(paint(PK)),100,100,70)+'<small>Pink circle</small>'])}}});
 const INK=[['BLUE',BL],['PINK',PK],['YELLOW',YE],['WHITE',WH]];
 let inkWord=false;
 q('ink','Ink Clash',2,{text:'Tap the <b>colour of the letters</b>, not the word. Later, if the word has a box around it, tap what the word says.',make:(l,i)=>{
   const w=rnd(4),c=Math.random()<.25?w:(w+1+rnd(3))%4,box=(l>2||twist('ink'))&&Math.random()<.3;
-  return{q:box?'Boxed: name the WORD':'Name the INK',answer:box?w:c,limit:Math.max(1700,5000-l*320),stage:`<div class="huge" style="color:${INK[c][1]};${box?`border:4px solid ${WH}`:''}">${INK[w][0]}</div>`,options:INK.map(x=>x[0][0]+x[0].slice(1).toLowerCase())}}});
-const arrow=(d,c)=>svg(`<path d="M50 6L90 50H66V94H34V50H10Z" fill="${c}" transform="rotate(${d*90} 50 50)"/>`,100,100,150);
+  return{recap:'',noRecap:1,q:box?'Boxed: name the WORD':'Name the INK',answer:box?w:c,limit:Math.max(1700,5000-l*320),stage:`<div class="huge" style="${box?`border:4px solid ${WH}`:''}"><span class="ink${c}" style="color:${INK[c][1]}">${INK[w][0]}</span></div>`,options:INK.map((x,k)=>`<span><i class="sw sw${k}"></i>${x[0][0]+x[0].slice(1).toLowerCase()}</span>`)}}});
+const arrow=(d,c)=>svg(`<path d="M50 6L90 50H66V94H34V50H10Z" fill="${paint(c)}" transform="rotate(${d*90} 50 50)"/>`,100,100,150);
 q('opp','Opposite Day',2,{cross:true,text:()=>'Tap the way the arrow points.<br><br>But when the arrow is <b>'+(twist('opp')?'blue':'pink')+'</b>, tap the opposite way.',make:l=>{
   const d=rnd(4),flip=Math.random()<Math.min(.5,.25+l*.04);
-  const sw=twist('opp');return{q:flip?(sw?'Blue':'Pink')+': go opposite':(sw?'Pink':'Blue')+': go with it',cols:3,limit:Math.max(1300,4000-l*260),answer:flip?(d+2)%4:d,stage:arrow(d,flip!==sw?PK:BL),options:['Up','Right','Down','Left']}}});
+  const sw=twist('opp');return{recap:'',noRecap:1,q:flip?(sw?'Blue':'Pink')+': go opposite':(sw?'Pink':'Blue')+': go with it',cols:3,limit:Math.max(1300,4000-l*260),answer:flip?(d+2)%4:d,stage:arrow(d,flip!==sw?PK:BL),options:['Up','Right','Down','Left']}}});
 q('two','Two Minds',2,{text:'A card with a letter and a number lands in one of two places. In the <b>top</b> place, ask: is the letter a vowel? In the <b>bottom</b> place, ask: is the number even? Tap Yes or No.',make:l=>{
   const top=rnd(2),L=pickOne([...'AEIUBDGKMR']),N=2+rnd(8),vowel='AEIOU'.includes(L),even=N%2===0;
   const slot=(on,label)=>`<div class="slot2${on?' on':''}"><small>${label}</small><b>${on?L+N:''}</b></div>`;
-  return{q:'Yes or no?',why:top?`Top card: ${L} is ${vowel?'':'not '}a vowel`:`Bottom card: ${N} is ${even?'even':'odd'}`,answer:(top?vowel:even)?0:1,limit:Math.max(1600,5000-l*300),stage:slot(top,'Vowel?')+slot(!top,'Even?'),options:['Yes','No']}}});
+  return{recap:'',noRecap:1,q:'Yes or no?',why:top?`Top card: ${L} is ${vowel?'':'not '}a vowel`:`Bottom card: ${N} is ${even?'even':'odd'}`,answer:(top?vowel:even)?0:1,limit:Math.max(1600,5000-l*300),stage:slot(top,'Vowel?')+slot(!top,'Even?'),options:['Yes','No']}}});
 /* ---------- question bank for Sharp Sentence and Missing Link ----------
    The right answer is always written first; the game shuffles the choices. Text after # is the reason shown after a miss. */
 const rows=s=>s.trim().split('\n').map(x=>x.split('#'));
@@ -703,11 +710,11 @@ q('link','Missing Link',3,{text:'One word goes in front of all three words to ma
   const[a,ws]=deck[i%deck.length],known=new Set(LINKS.flatMap(([h,t])=>t.map(w=>h+w))),
     /* a wrong choice must not also make words with these three */
     opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a&&ws.filter(w=>known.has(x+w)).length<2),3)]);
-  return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
+  return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,recap:`<b>${a}</b>: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
 q('sharp','Sharp Sentence',3,{text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
   if(!i)deck=sample(SHARP,SHARP.length);
   const[body,a,why]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
-  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,options:mix}}});
+  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,recap:`<b>${opts[+a]}</b> ${why}`,options:mix}}});
 reg('ladder','Word Ladder',3,done=>{
   const words=[...new Set(Object.keys(W.clues).concat(W.ladder.split(' ')))];
   const near=w=>words.filter(x=>x.length===w.length&&[...x].filter((c,i)=>c!==w[i]).length===1);
@@ -840,7 +847,7 @@ q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting
   else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50;tip=totalTip(items)}
   if(l>5&&rnd(2)){const m=2+rnd(3),n=2+rnd(3),x=(6+rnd(12))*(l>7?30:50),y=(4+rnd(10))*(l>7?30:50),note=m*x+n*y>4000?10000:5000,sum=m*x+n*y;r=note-sum;step=l>7?30:50;
     text=`${m} coffees at ${money(x)} and ${n} muffins at ${money(y)}. You pay with ${money(note)}. What change?`;tip=`<b>One part at a time.</b> Coffees: ${m} × ${short(x)} = ${short(m*x)}. Muffins: ${n} × ${short(y)} = ${short(n*y)}. Together ${short(sum)}, so the change is ${short(note)} − ${short(sum)} = ${short(r)}.`}
-  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),tip}}});
+  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),recap:`${text} <b>${money(r)}</b>`,tip}}});
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
 const percent=(p,n)=>{const v=p*n/100;return p===50?`50% of ${n} is half: ${v}.`:p===25?`25% of ${n} is half of half: ${v}.`:p===75?`75% of ${n} is ${n} less a quarter (${n/4}): ${v}.`:p===10?`10% of ${n} is ${n} ÷ 10: ${v}.`:`20% of ${n} is 10% (${n/10}) doubled: ${v}.`};
@@ -930,7 +937,7 @@ reg('path','Number Path',4,done=>{
 });
 /* ---------- problem solving ---------- */
 const COL=[PK,BL,YE],KIND=['circle','square','triangle'];
-const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](COL[c])}</g>`).join(''),100,100,size);
+const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](paint(COL[c]))}</g>`).join(''),100,100,size);
 q('rule','Rule Finder',5,{text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
   /* every feature either runs along the row, shifts each row, or stays put within a row */
   const mode=()=>{const t=rnd(l<2?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
@@ -1144,7 +1151,7 @@ function reminderSection(){
   box.innerHTML=`<h2 style="margin-top:22px">Daily reminder</h2>`+(can?`<p style="margin-top:12px">A notification once a day. Your phone needs to be online at that time.</p>
     <label class="row" style="margin-top:14px;font-weight:700">Time<select id="hr" style="width:auto">${[...Array(24)].map((_,h)=>`<option value="${h}" ${h===hour?'selected':''}>${hourName(h)}</option>`).join('')}</select></label>
     <button class="cta" id="ron" style="margin-top:14px">${cur?'Save new time':'Turn on'}</button><p class="msg" style="margin:10px 0" id="rst" aria-live="polite"></p>
-    ${cur?`<p><b>Last step.</b> Copy this code, open <a href="${SECRET}/${cur.saved?'':'new'}" target="_blank" rel="noopener" style="color:var(--b)">your GitHub secrets</a> and save it in a secret named <b>REMINDER</b>. Do this again each time the code changes. Keep it private.</p>
+    ${cur?`<p><b>Last step, for the app’s owner.</b> Reminders are only sent once this code is saved on the server, which only the person who set up the app can do. If that is you, copy this code, open <a href="${SECRET}/${cur.saved?'':'new'}" target="_blank" rel="noopener" style="color:var(--b)">your GitHub secrets</a> and save it in a secret named <b>REMINDER</b>. Do this again each time the code changes. Keep it private.</p>
     <textarea id="code" readonly aria-label="Reminder code">${JSON.stringify(cur)}</textarea><button class="alt" id="rcp">Copy code</button><button class="alt" id="roff" style="margin-top:14px">Turn off</button>`:''}`
     :`<p class="msg" style="margin:12px 0 0">Reminders work in the installed app, opened from its web address.</p>`);
   if(!can)return;
@@ -1230,6 +1237,35 @@ function auto(sel,secs){
   addEventListener('pointerdown',e=>{if(!b.isConnected||b.contains(e.target))return;stopped=true;cancel(timer);b.textContent=label},{once:true});
   tick();
 }
+/* ---------- look and feel: icons, patterns, text size, milestones, cheers, backup files ---------- */
+const ICON={flash:'⚡',grid:'🔲',word:'🧩',odd:'🐟',firefly:'✨',hold:'✋',code:'🔢',back:'↩️',face:'🙂',shop:'🛒',sound:'🎵',lane:'🚪',ink:'🖌️',opp:'↕️',two:'🧠',link:'🔗',sharp:'✏️',ladder:'🪜',cross:'📝',sums:'💰',more:'⚖️',balance:'➕',path:'👣',rule:'🔍',fit:'🔄',clear:'🚗',lineup:'👥'};
+const icon=g=>`<i class="ic" aria-hidden="true">${ICON[g]||'⭐'}</i>`;
+/* patterns sit on top of the colours, so nothing relies on telling two colours apart */
+const patternDefs=()=>{if($('#pats'))return;document.body.insertAdjacentHTML('beforeend',`<svg id="pats" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<pattern id="p-pink" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="#ff4f9f"/><rect width="4" height="12" fill="#7a1c49"/></pattern>
+<pattern id="p-yellow" width="14" height="14" patternUnits="userSpaceOnUse"><rect width="14" height="14" fill="#ffd84a"/><circle cx="7" cy="7" r="3.5" fill="#6b5300"/></pattern></defs></svg>`)};
+const paint=c=>{if(!S.pat)return c;patternDefs();return c===PK?'url(#p-pink)':c===YE?'url(#p-yellow)':c};
+const looks=()=>{const c=document.documentElement.classList;c.toggle('pat',!!S.pat);c.toggle('lg',!!S.big)};
+function cheer(){click(660,90);setTimeout(()=>click(990,120),90)}
+function confetti(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const box=document.createElement('div');box.className='confetti';
+  box.innerHTML=[...Array(36)].map((_,i)=>`<i style="left:${rnd(100)}%;background:${[PK,BL,YE,WH][i%4]};animation-delay:${rnd(400)}ms"></i>`).join('');
+  document.body.append(box);setTimeout(()=>box.remove(),2200);
+}
+const MILES={3:'Three days in a row. A habit is starting.',7:'A whole week in a row.',10:'Ten days in a row. That takes real effort.',30:'Thirty days in a row. Outstanding.',100:'One hundred days in a row!'};
+/* today's score against the usual and the best */
+function compare(score,prev){
+  if(!prev.length)return'';
+  const usual=Math.round(prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length)),best=Math.max(score,...prev),top=Math.max(best,1);
+  return`<div class="cmp">${[['This go',score],['Usual',usual],['Best',best]].map(([t,v],i)=>`<div><span>${t}</span><u><i style="width:${Math.round(v/top*100)}%;background:${i?BL:PK}"></i></u><b>${v.toLocaleString()}</b></div>`).join('')}</div>`;
+}
+function backupFile(share){
+  const name=`mind-workout-${today()}.json`,file=new File([JSON.stringify(S)],name,{type:'application/json'});
+  const save_=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);$('#bm').textContent='Saved to your downloads as '+name};
+  if(share&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:'Mind Workout backup'}).catch(()=>{});
+  save_();
+}
 
 /* ---------- today's workout: four skills, longest unplayed first ---------- */
 function plan(){
@@ -1284,13 +1320,18 @@ function chart(el,data,base){
 function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
-  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 38e586</p>
-  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
-  <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
-  <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version b0b955</p>
+  <h2 style="margin-top:30px">Easier to see</h2><button class="alt" id="pat" style="margin-top:14px"></button><button class="alt" id="big" style="margin-top:12px"></button>
+  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Save or share your backup somewhere safe, such as your Drive or an email to yourself.</p>
+  <button class="cta" id="sh" style="margin-top:14px">Share backup</button><button class="alt" id="sf" style="margin-top:14px">Save backup file</button><p class="msg" style="margin:10px 0 0" id="bm" aria-live="polite"></p>
+  <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="alt" id="cp">Copy backup</button>
+  <h2 style="margin-top:34px">Restore</h2><label class="alt file">Choose a backup file<input type="file" id="rf" accept=".json,application/json"></label><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
   </div></main>${nav('more')}`);
   wireNav();reminderSection();
-  const flags=()=>{$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  const flags=()=>{looks();$('#pat').textContent='Colour patterns: '+(S.pat?'on':'off');$('#big').textContent='Larger text: '+(S.big?'on':'off');$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  on('#pat',()=>{S.pat=!S.pat;save();flags()});on('#big',()=>{S.big=!S.big;save();flags()});
+  on('#sh',()=>backupFile(true));on('#sf',()=>backupFile(false));
+  $('#rf').onchange=async e=>{const f=e.target.files[0];if(f){$('#rs').value=await f.text();$('#st').textContent='File read. Now tap Restore scores.'}};
   on('#vib',()=>{S.vib=S.vib===false;save();flags()});on('#snd',()=>{S.snd=S.snd===false;save();flags()});
   on('#vt',()=>{let ok=false;try{ok=!!navigator.vibrate&&navigator.vibrate([400,150,400])}catch(e){}
     $('#vm').textContent=ok?'Two long buzzes were sent. If you felt nothing, turn on vibration and touch feedback in your phone settings, and turn off Battery Saver and Do Not Disturb.':'This browser refused to vibrate.'});
@@ -1301,8 +1342,8 @@ function more(){
     const ok=d&&d.v===1&&Array.isArray(d.days)&&Array.isArray(d.sessions)&&d.sessions.every(x=>G[x.g]&&Number.isFinite(x.score)&&/^\d{4}-\d\d-\d\d$/.test(x.d))&&d.days.every(x=>/^\d{4}-\d\d-\d\d$/.test(x));
     if(!ok){$('#st').textContent='That does not look like a backup.';return}
     if(!armed){armed=true;$('#do').textContent='Tap again to replace current scores';return}
-    S=Object.assign(blank(),d);save();home();
+    S=Object.assign(blank(),d);save();looks();home();
   });
 }
-home();
+looks();home();
 })();

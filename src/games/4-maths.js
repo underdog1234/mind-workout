@@ -32,7 +32,7 @@ q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting
   else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50;tip=totalTip(items)}
   if(l>5&&rnd(2)){const m=2+rnd(3),n=2+rnd(3),x=(6+rnd(12))*(l>7?30:50),y=(4+rnd(10))*(l>7?30:50),note=m*x+n*y>4000?10000:5000,sum=m*x+n*y;r=note-sum;step=l>7?30:50;
     text=`${m} coffees at ${money(x)} and ${n} muffins at ${money(y)}. You pay with ${money(note)}. What change?`;tip=`<b>One part at a time.</b> Coffees: ${m} × ${short(x)} = ${short(m*x)}. Muffins: ${n} × ${short(y)} = ${short(n*y)}. Together ${short(sum)}, so the change is ${short(note)} − ${short(sum)} = ${short(r)}.`}
-  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),tip}}});
+  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),recap:`${text} <b>${money(r)}</b>`,tip}}});
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
 const percent=(p,n)=>{const v=p*n/100;return p===50?`50% of ${n} is half: ${v}.`:p===25?`25% of ${n} is half of half: ${v}.`:p===75?`75% of ${n} is ${n} less a quarter (${n/4}): ${v}.`:p===10?`10% of ${n} is ${n} ÷ 10: ${v}.`:`20% of ${n} is 10% (${n/10}) doubled: ${v}.`};
