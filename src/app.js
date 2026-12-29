@@ -16,7 +16,7 @@ const run=t=>{t.at=Date.now();t.id=setTimeout(()=>{timers.delete(t);t.f()},t.lef
 const later=(f,ms)=>{const t={f,left:ms};timers.add(t);if(!document.hidden)run(t);return t};
 const cancel=t=>{if(t){clearTimeout(t.id);timers.delete(t)}};
 document.addEventListener('visibilitychange',()=>timers.forEach(t=>{clearTimeout(t.id);if(document.hidden){if(t.at)t.left=Math.max(0,t.left-(Date.now()-t.at));t.at=0}else{t.left+=800;run(t)}}));
-const screen=html=>{token++;[...timers].forEach(cancel);document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
+const screen=html=>{token++;[...timers].forEach(cancel);app.classList.remove('word');document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
 const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
 /* dates and streaks */
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -61,8 +61,8 @@ const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e
 const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}(from||home)()};
 const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
 function home(){
-  inGame=false;
-  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay).reduce((m,x)=>Math.max(m,x.score),0);
+  inGame=false;live=null;
+  const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay&&x.m).reduce((m,x)=>Math.max(m,x.score),0);
   const list=plan(),done=doneToday(),todays=g=>{const x=S.sessions.find(x=>x.g===g&&x.d===today());return x?'<b class="badge">✓ '+x.score.toLocaleString()+'</b>':''};
   const label=s.done?'Play again':done.length&&done.length<list.length?`Carry on: ${list.length-done.length} to go`:'Start day '+(s.now+1);
   screen(`<main><div class="art">${ART}</div>
@@ -75,17 +75,17 @@ function home(){
   wireNav();
   on('#ck',checkup);
   on('#go',()=>{from=home;const rest=list.filter(g=>!playedToday(g));workout(0,rest.length?rest:list)});
-  on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
+  on('[data-g]',e=>{enter();from=home;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,list){
-  enter();
+  enter();capped=true;
   PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
   r.replay=r.replay||playedToday(r.g);
-  const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
+  const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay&&x.m).map(x=>x.score);
   if(twist(r.g))r.note='Twist week. '+r.note;
-  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
+  S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay,m:2});
   const lastOne=flow&&flow.i===flow.list.length-1;
   const finished=!S.days.includes(today())&&plan().every(playedToday);
   if(finished)S.days.push(today());
@@ -100,19 +100,40 @@ function result(r,flow){
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
+  live=null;
   if(typeof text==='function')text=text();
   screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
-  inGame=false;
+  inGame=false;live=null;
   const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
   const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
   wireNav();
-  on('[data-g]',e=>{enter();from=games;PLAY[e.dataset.g](r=>result(r,null))});
+  on('[data-g]',e=>{enter();from=games;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
+}
+/* ---------- lives: every game runs until three mistakes, Finish, or two minutes in the workout ---------- */
+const CAP=120;let capped=false,live=null,away=0,awayAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(awayAt){away+=Date.now()-awayAt;awayAt=0}});
+/* a warm-up: start two levels below where you last reached */
+const warm=(id,low=1)=>Math.max(low,(S.levels[id]||low)-2);
+function newRun(finish){
+  const R={lives:3,score:0,done:false};const t0=Date.now(),a0=away;
+  const secs=()=>(Date.now()-t0-(away-a0))/1000;
+  R.end=why=>{if(R.done)return;R.done=true;clearInterval(iv);live=null;finish(why)};
+  /* call between rounds: true once the run has ended */
+  R.over=()=>{if(R.lives<=0)R.end('Out of lives.');else if(capped&&secs()>=CAP)R.end('That is your two minutes.');return R.done};
+  R.left=()=>Math.max(0,Math.ceil(CAP-secs()));
+  R.lose=el=>{R.lives--;oops(el);R.hud()};
+  R.hud=()=>{const h=$('#hud');if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
+  R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div>${html}`);
+    on('[data-leave]',()=>{R.done=true;clearInterval(iv);live=null;leave()});on('[data-fin]',()=>R.end('You finished early.'));R.hud()};
+  /* a long puzzle cannot hold the workout up for ever */
+  const iv=setInterval(()=>{if(live!==R)return clearInterval(iv);if(capped&&!document.hidden&&secs()>=CAP+30)R.end('That is your two minutes.')},1000);
+  live=R;return R;
 }
 /* ---------- Flash Field ---------- */
 const SHAPE={circle:'<circle cx="50" cy="50" r="30" fill="#f4f2ff"/>',square:'<rect x="22" y="22" width="56" height="56" fill="#f4f2ff"/>'};
@@ -121,13 +142,13 @@ const TRI='<path d="M50 22L80 74H20Z" fill="none" stroke="#7f9bff" stroke-width=
 const POS=[...Array(8)].map((_,i)=>[50+38*Math.cos(i*Math.PI/4-Math.PI/2),50+38*Math.sin(i*Math.PI/4-Math.PI/2)]);
 const at=(p,inner,size)=>`<svg viewBox="0 0 100 100" style="left:${p[0]-size/2}%;top:${p[1]-size/2}%;right:auto;bottom:auto;width:${size}%;height:${size}%">${inner}</svg>`;
 function flashGame(done){
-  const N=12;let n=0,ms=S.levels.flash||400,score=0,right=0,tail=[];
-  intro('flash','A shape flashes in the middle and a star flashes near the edge.<br><br>Say which shape you saw, then tap where the star was. It gets quicker as you get it right.','',round);
+  let ms=Math.min(700,(S.levels.flash||400)*1.4),right=0,n=0,R;const tail=[];
+  intro('flash','A shape flashes in the middle and a star flashes near the edge.<br><br>Say which shape you saw, then tap where the star was. It gets quicker as you get it right.','',()=>{
+    R=newRun(why=>{const last=tail.slice(-4),t=Math.round(last.length?last.reduce((a,b)=>a+b,0)/last.length:ms);S.levels.flash=Math.round(ms);done({g:'flash',score:R.score,note:`${right} right. Flash time around ${t} ms. ${why}`})});round()});
   function round(){
-    if(n===N){const t=Math.round(tail.slice(-4).reduce((a,b)=>a+b,0)/4);S.levels.flash=Math.round(ms);return done({g:'flash',score,note:`${right} of ${N} right. Flash time around ${t} ms.`})}
+    if(R.over())return;
     const shape=rnd(2)?'circle':'square',spot=rnd(8),used=ms;
-    screen(`${bar('Quit',`${n+1} / ${N}`)}<main><h2 class="pad" id="q">Watch the middle</h2><div class="stage" id="st"></div><div id="ans"></div></main>`);
-    on('[data-leave]',leave);
+    R.show(`<main><h2 class="pad" id="q">Watch the middle</h2><div class="stage" id="st"></div><div id="ans" class="bottom"></div></main>`);
     const st=$('#st');st.innerHTML=at([50,50],'<path d="M50 30V70M30 50H70" stroke="#b4b6dc" stroke-width="7"/>',20);
     later(()=>requestAnimationFrame(()=>{
       let h=at([50,50],SHAPE[shape],22)+at(POS[spot],STAR,17);
@@ -151,45 +172,43 @@ function flashGame(done){
         const ok=pick===shape&&+e.dataset.p===spot;
         app.querySelectorAll('[data-p]').forEach(b=>b.onclick=null);
         app.querySelector(`[data-p="${spot}"]`).classList.add('ok');if(+e.dataset.p!==spot)e.classList.add('no');
-        $('#q').textContent=ok?'Got it':pick!==shape?'The middle was a '+shape:'The star was at the pink spot';
-        if(ok){right++;score+=Math.round(100+(700-used)/2)}else oops();
-        tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.82:1.25)));n++;later(round,900);
+        /* show both right answers: the shape back in the middle and the star's spot */
+        if(!ok){st.insertAdjacentHTML('beforeend',at([50,50],SHAPE[shape],22));R.lose(st)}
+        $('#q').textContent=ok?'Got it':pick!==shape?'It was a '+shape+', star at the pink spot':'The star was at the pink spot';
+        if(ok){right++;R.score+=Math.round(100+(700-used)/2);R.hud()}
+        tail.push(used);ms=Math.max(33,Math.min(700,ms*(ok?.84:1.15)));n++;later(round,ok?900:2000);
       });
     }
   }
 }
 /* ---------- Grid Echo ---------- */
 function gridGame(done){
-  const N=8;let n=0,len=(S.levels.grid||1)+2,score=0,right=0,longest=0;
-  intro('grid',()=>'Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, '+(twist('grid')?'tap them <b>backwards</b>, last one first.':'tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.'),'',round);
+  let len=Math.max(3,(S.levels.grid||1)+1),n=0,right=0,longest=0,R;
+  intro('grid',()=>'<b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back'+(twist('grid')?' <b>backwards</b>, last one first.':' in the order the banner asks. Every few rounds it switches between same order and <b>backwards</b>.'),'',()=>{
+    R=newRun(why=>{S.levels.grid=Math.max(1,len-2);done({g:'grid',score:R.score,note:`${right} patterns. Longest was ${longest}. ${why}`})});round()});
   function round(){
-    if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
-    const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
+    if(R.over())return;
+    const back=twist('grid')||(n/4|0)%2===1,changed=n>0&&n%4===0&&!twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
     const want=back?[...seq].reverse():seq;let k=0;
-    if(n===N/2&&!twist('grid'))return intro('grid','<b>Now it changes.</b><br><br>Watch the squares as before, then tap them <b>backwards</b>.<br><br>Start with the last square that lit up.','',play,8);
-    play();
-    function play(){
-      screen(`${bar('Quit',`Round ${n+1} of ${N}`)}<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
-      on('[data-leave]',leave);
-      const c=app.querySelectorAll('[data-c]'),dots=app.querySelectorAll('#dots i');
-      const banner=(cls,title,text)=>{const b=$('#bn');b.className='banner '+cls;b.firstChild.textContent=title;b.lastChild.textContent=text;$('#gr').className='grid '+cls};
-      banner('wait','Get ready',back?'You will tap these backwards':'You will tap these in the same order');
-      const lead=1600;
-      later(()=>banner('watch','Watch','Don’t tap yet'),lead-500);
-      seq.forEach((s,i)=>{later(()=>{c[s].classList.add('lit');dots[i].className='seen'},lead+i*800);later(()=>c[s].classList.remove('lit'),lead+i*800+550)});
-      later(()=>{banner('turn','Your turn',back?'Tap backwards: last one first':'Tap them in the same order');dots.forEach(d=>d.className='');c.forEach(b=>b.disabled=false)},lead+len*800+200);
-      on('[data-c]',e=>{
-        const i=+e.dataset.c,ok=i===want[k];
-        e.classList.add('tap');later(()=>e.classList.remove('tap'),200);
-        if(ok){dots[k].className='done';k++}
-        if(!ok||k===len){
-          c.forEach(b=>{b.onclick=null});
-          if(ok){right++;longest=Math.max(longest,len);score+=Math.round(len*100*(back?1.5:1));banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
-          else{oops();c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
-          n++;later(round,1500);
-        }
-      });
-    }
+    R.show(`<main><div class="banner" id="bn" aria-live="assertive"><strong></strong><span></span></div><div class="grid wait" id="gr">${[...Array(16)].map((_,i)=>`<button data-c="${i}" aria-label="Square ${i+1}" disabled></button>`).join('')}</div><div class="dots" id="dots">${'<i></i>'.repeat(len)}</div></main>`);
+    const c=app.querySelectorAll('[data-c]'),dots=app.querySelectorAll('#dots i');
+    const banner=(cls,title,text)=>{const b=$('#bn');b.className='banner '+cls;b.firstChild.textContent=title;b.lastChild.textContent=text;$('#gr').className='grid '+cls};
+    banner('wait',changed?'Now it changes':'Get ready',back?'Tap these backwards':'Tap these in the same order');
+    const lead=changed?2800:1600;
+    later(()=>banner('watch','Watch',back?'Then tap backwards':'Don’t tap yet'),lead-500);
+    seq.forEach((s,i)=>{later(()=>{c[s].classList.add('lit');dots[i].className='seen'},lead+i*800);later(()=>c[s].classList.remove('lit'),lead+i*800+550)});
+    later(()=>{banner('turn','Your turn',back?'Tap backwards: last one first':'Tap them in the same order');dots.forEach(d=>d.className='');c.forEach(b=>b.disabled=false)},lead+len*800+200);
+    on('[data-c]',e=>{
+      const i=+e.dataset.c,ok=i===want[k];
+      e.classList.add('tap');later(()=>e.classList.remove('tap'),200);
+      if(ok){dots[k].className='done';k++}
+      if(!ok||k===len){
+        c.forEach(b=>{b.onclick=null});
+        if(ok){right++;longest=Math.max(longest,len);R.score+=Math.round(len*50*(back?1.5:1));R.hud();banner('turn','Correct',len<12?'Next one is a square longer':'Great memory');len=Math.min(12,len+1)}
+        else{R.lose(e);c[want[k]].classList.add('lit');banner('wait','Not quite','The lit square was next');len=Math.max(3,len-1)}
+        n++;later(round,1500);
+      }
+    });
   }
 }
 /* ---------- Word Weave ---------- */
@@ -198,20 +217,15 @@ const fits=(w,letters)=>{const p=[...letters];return[...w].every(ch=>{const i=p.
 function wordGame(done){
   const day=today(),[base,...rest]=W.puzzles[dayNum(day)%W.puzzles.length];
   const targets=[...rest,base];targets.forEach(w=>WORDS.add(w));
-  const replay=S.sessions.some(x=>x.g==='word'&&x.d===day);
   let letters=shuffle([...base]);while(letters.join('')===base)shuffle(letters);
-  const found=[];let picks=[],score=0,left=240,over=false,wait=0;
-  intro('word',`Each sentence is missing a word. Make it from the letters given, and it is accepted by itself.${replay?'<br><br>These are today’s words again, so this round is for practice.':''}`,
-    `<button class="alt" id="rx" aria-pressed="${S.relaxed}" style="margin-bottom:18px"></button>`,play);
-  const label=()=>{const b=$('#rx');if(b)b.textContent=S.relaxed?'Relaxed: no timer':'Timed: 4 minutes'};
-  label();on('#rx',()=>{S.relaxed=!S.relaxed;save();label()});
+  const found=[];let picks=[],over=false,wait=0,R;
+  intro('word',()=>`Each sentence is missing a word. Make it from the letters given, and it is accepted by itself.<br><br>Using every letter on something that is not a word costs a life.${playedToday('word')?'<br><br>These are today’s words again, so this round is for practice.':''}`,'',play);
   function play(){
-    const relaxed=S.relaxed;
-    screen(`<div class="word">${bar('Quit')}<p class="msg" id="q" aria-live="polite">Fill in the missing words</p><ol class="clues" id="slots"></ol><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
-    <div class="four"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="alt" id="hint">Hint</button><button class="alt" id="fin">Finish</button></div></div>`);
-    on('[data-leave]',leave);
+    R=newRun(why=>end(why));
+    R.show(`<p class="msg" id="q" aria-live="polite">Fill in the missing words</p><ol class="clues" id="slots"></ol><p class="entry" id="en" aria-live="polite"></p><div class="tiles" id="tiles"></div>
+    <div class="four"><button class="alt" id="sh">Shuffle</button><button class="alt" id="del">Delete</button><button class="alt" id="hint">Hint</button></div>`);
+    app.classList.add('word');
     const hints={};
-    const hud=()=>$('#hud').textContent=(relaxed?'':Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'  ·  ')+score+' points';
     const slots=()=>$('#slots').innerHTML=targets.map((w,n)=>{const got=found.includes(w);return`<li class="${got?'got':over?'missed':''}" data-w="${n}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</div></li>`}).join('');
     const say=t=>$('#q').textContent=t;
     const typed=()=>picks.map(i=>letters[i]).join('');
@@ -226,30 +240,31 @@ function wordGame(done){
       if(fresh&&(hidden||WORDS.has(w))){
         const longer=targets.some(t=>t!==w&&t.startsWith(w)&&!found.includes(t));
         wait=later(()=>accept(w),hidden?(longer?1200:250):1500);
-      }else if(picks.length===letters.length)wait=later(()=>{if(fresh)oops();say(fresh?w.toUpperCase()+' is not a word':'Already found');clear()},900);
+      }else if(picks.length===letters.length)wait=later(()=>{say(fresh?w.toUpperCase()+' is not a word':'Already found');if(fresh){R.lose($('#en'));if(R.lives<=0)return R.over()}clear()},900);
     }
     function accept(w){
       if(over)return;clear();
-      found.push(w);let pts=w.length*w.length*10;if(w===base)pts+=200;score+=pts;
-      say((targets.includes(w)?'Yes! +':w.toUpperCase()+' is a bonus word +')+pts);slots();hud();
+      found.push(w);let pts=w.length*w.length*10;if(w===base)pts+=200;R.score+=pts;
+      say((targets.includes(w)?'Yes! +':w.toUpperCase()+' is a bonus word +')+pts);slots();R.hud();
       const el=app.querySelector(`[data-w="${targets.indexOf(w)}"]`);if(el)el.scrollIntoView({block:'nearest'});
-      if(targets.every(t=>found.includes(t))){score+=relaxed?0:left*2;end()}
-    }
-    function end(){
-      if(over)return;over=true;stop();
-      const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
-      slots();say('The missing words:');$('#tiles').remove();$('#en').remove();$('.four').remove();
-      $('.word').insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
-      on('#cont',()=>done({g:'word',score,replay,note:`${hit} of ${targets.length} words, ${bonus} bonus.${relaxed?' Relaxed mode.':''}${replay?' Practice round.':''}`}));
-      auto('#cont',12);
+      if(targets.every(t=>found.includes(t)))R.end('All the words found.');
     }
     on('#sh',()=>{shuffle(letters);clear()});
     on('#del',()=>{picks.pop();tiles();check()});
-    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;score=Math.max(0,score-20);say('A letter for 20 points');slots();hud();app.querySelector(`[data-w="${targets.indexOf(w)}"]`).scrollIntoView({block:'nearest'})});
-    on('#fin',end);
+    on('#hint',()=>{const w=targets.find(t=>!found.includes(t)&&(hints[t]||0)<t.length-1);if(!w)return say('No more hints');hints[w]=(hints[w]||0)+1;R.score=Math.max(0,R.score-20);say('A letter for 20 points');slots();R.hud();app.querySelector(`[data-w="${targets.indexOf(w)}"]`).scrollIntoView({block:'nearest'})});
     document.onkeydown=e=>{if(over)return;if(e.key==='Backspace'){picks.pop();tiles();check()}else{const i=letters.findIndex((c,j)=>c===e.key.toLowerCase()&&!picks.includes(j));if(i>=0)pick(i)}};
-    slots();tiles();hud();
-    if(!relaxed){const tick=()=>{if(over)return;if(!document.hidden)left--;hud();left>0?later(tick,1000):end()};later(tick,1000)}
+    slots();tiles();
+    /* in the daily workout the puzzle gets two minutes */
+    if(capped){const tick=()=>{if(over)return;const n=R.left();if(n<=30)say(n+' seconds left');n>0?later(tick,1000):R.end('That is your two minutes.')};later(tick,1000)}
+  }
+  function end(why){
+    if(over)return;over=true;cancel(wait);live=null;
+    const hit=targets.filter(t=>found.includes(t)).length,bonus=found.length-hit;
+    $('#slots').innerHTML=targets.map(w=>`<li class="${found.includes(w)?'got':'missed'}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map(ch=>`<i>${ch.toUpperCase()}</i>`).join('')}</div></li>`).join('');
+    $('#q').textContent=hit===targets.length?'All found':'The missing words:';$('#tiles').remove();$('#en').remove();$('.four').remove();$('[data-fin]').remove();
+    app.insertAdjacentHTML('beforeend','<div class="pad"><button class="cta" id="cont">Continue</button></div>');
+    on('#cont',()=>done({g:'word',score:R.score,note:`${hit} of ${targets.length} words, ${bonus} bonus. ${why}`}));
+    auto('#cont',12);
   }
 }
 reg('flash','Flash Field',0,flashGame);reg('grid','Grid Echo',1,gridGame);reg('word','Word Weave',3,wordGame);
@@ -271,12 +286,12 @@ function progress(){
   if(!G[pg]){const l=S.sessions[S.sessions.length-1];pg=l&&G[l.g]?l.g:'flash'}
   const s=streaks(),from=range?dayNum(today())-range+1:0;
   const all=S.sessions.filter(x=>x.g===pg&&!x.replay),data=all.filter(x=>dayNum(x.d)>=from);
-  const first=all.slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
+  const first=all.filter(x=>x.m).slice(0,5),base=first.length?Math.round(first.reduce((a,x)=>a+x.score,0)/first.length):0;
   screen(`<main><h1 class="pad" style="margin-top:20px">Progress</h1>
   <div class="stats"><div><b>${s.now}</b><span>Day streak</span></div><div><b>${s.best}</b><span>Best streak</span></div><div><b>${new Set(S.days).size}</b><span>Workout days</span></div></div>
   <div class="pad"><select id="pg" aria-label="Game">${SKILLS.map((k,i)=>`<optgroup label="${k}">${Object.keys(G).filter(g=>G[g][2]===i).map(g=>`<option value="${g}" ${g===pg?'selected':''}>${G[g][0]}</option>`).join('')}</optgroup>`).join('')}</select></div>
   <div class="chips">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([v,t])=>`<button data-r="${v}" aria-pressed="${v===range}">${t}</button>`).join('')}</div>
-  ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${base?'The dashed line is your starting level.':''}</p>
+  ${data.length?`<div class="chart" id="ch"></div><p class="tip" id="tip"></p><p class="msg" style="text-align:center">Score per game. ${data.some(x=>!x.m)?'Faded dots are from before lives, so do not compare them with the new ones. ':''}${base?'The dashed line is your starting level.':''}</p>
   <div class="pad" style="margin-top:12px"><button class="alt" id="tb">${table?'Hide':'Show'} the numbers</button></div>
   ${table?`<table><tr><th>Date</th><th>Score</th></tr>${[...data].reverse().map(x=>`<tr><td>${x.d}</td><td>${x.score.toLocaleString()}</td></tr>`).join('')}</table>`:''}`
   :`<p class="center pad">No ${G[pg][0]} scores ${range?'in this period':'yet'}. Play a round and your graph starts here.</p>`}${checkSection()}</main>${nav('progress')}`);
@@ -293,8 +308,9 @@ function chart(el,data,base){
   let o=`<svg viewBox="0 0 ${w} ${h}" height="${h}" role="img" aria-label="Line chart of ${G[pg][0]} scores">`;
   for(let i=0;i<=3;i++){const v=inc*i;o+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2a5c"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#b4b6dc">${v>=1000?v/1000+'k':v}</text>`}
   if(base)o+=`<line x1="${L}" x2="${w-R}" y1="${y(base)}" y2="${y(base)}" stroke="#b4b6dc" stroke-width="1.5" stroke-dasharray="5 5"/>`;
-  o+=`<polyline fill="none" stroke="#ff4f9f" stroke-width="2" stroke-linejoin="round" points="${data.map((d,i)=>x(i)+','+y(d.score)).join(' ')}"/>`;
-  if(data.length<=40)o+=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.score)}" r="4" fill="#ff4f9f" stroke="#0c0d1f" stroke-width="2"/>`).join('');
+  const cut=data.findIndex(d=>d.m),line=(a,b,op)=>b-a>1?`<polyline fill="none" stroke="#ff4f9f" stroke-width="2" stroke-linejoin="round" opacity="${op}" points="${data.slice(a,b).map((d,i)=>x(i+a)+','+y(d.score)).join(' ')}"/>`:'';
+  if(cut<0)o+=line(0,data.length,.35);else{o+=line(0,cut,.35)+line(cut,data.length,1);if(cut>0){const mid=(x(cut-1)+x(cut))/2;o+=`<line x1="${mid}" x2="${mid}" y1="${T}" y2="${h-B}" stroke="#7f9bff" stroke-width="2"/><text x="${mid}" y="${T+2}" text-anchor="middle" font-size="12" fill="#7f9bff">lives</text>`}}
+  if(data.length<=40)o+=data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d.score)}" r="4" fill="#ff4f9f" opacity="${d.m?1:.4}" stroke="#0c0d1f" stroke-width="2"/>`).join('');
   o+=`<circle id="hl" r="7" fill="none" stroke="#f4f2ff" stroke-width="2"/><text x="${L}" y="${h-6}" font-size="12" fill="#b4b6dc">${nice(data[0].d)}</text>${data.length>1?`<text x="${w-R}" y="${h-6}" text-anchor="end" font-size="12" fill="#b4b6dc">${nice(data[data.length-1].d)}</text>`:''}</svg>`;
   el.innerHTML=o;
   const svg=el.firstChild,hl=svg.querySelector('#hl');
