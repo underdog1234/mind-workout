@@ -11,9 +11,13 @@ const G={},PLAY={};
 const reg=(id,name,skill,play)=>{G[id]=[name,SKILLS[skill],skill];PLAY[id]=play};
 const rnd=n=>Math.random()*n|0, shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 /* timers that die with the screen */
-let timers=[],token=0;
-const later=(f,ms)=>{const t=token,id=setTimeout(()=>{if(t===token)f()},ms);timers.push(id);return id};
-const screen=html=>{token++;timers.forEach(clearTimeout);timers=[];document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
+/* they also stop while the app is in the background, so nothing happens while you are away */
+const timers=new Set();let token=0;
+const run=t=>{t.at=Date.now();t.id=setTimeout(()=>{timers.delete(t);t.f()},t.left)};
+const later=(f,ms)=>{const t={f,left:ms};timers.add(t);if(!document.hidden)run(t);return t};
+const cancel=t=>{if(t){clearTimeout(t.id);timers.delete(t)}};
+document.addEventListener('visibilitychange',()=>timers.forEach(t=>{clearTimeout(t.id);if(document.hidden){if(t.at)t.left=Math.max(0,t.left-(Date.now()-t.at));t.at=0}else{t.left+=800;run(t)}}));
+const screen=html=>{token++;[...timers].forEach(cancel);document.onkeydown=null;app.innerHTML=html;scrollTo(0,0)};
 const on=(sel,f)=>app.querySelectorAll(sel).forEach(e=>e.onclick=()=>f(e));
 /* dates and streaks */
 const dayKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -35,34 +39,43 @@ function streaks(){
 function greeting(){
   const s=streaks();
   if(!S.sessions.length)return'Welcome. Four short games to set your starting point.';
+  const left=plan().length-doneToday().length;
+  if(!s.done&&left<plan().length)return left===1?'One game to go.':left+' games to go. Pick up where you left off.';
   if(s.done)return['Done for today. Nice work.','That’s today’s workout in the bag.','Your brain got its stretch today.'][dayNum(today())%3];
   if(s.saving)return'You missed yesterday. Play today and your streak is safe.';
-  if(!s.now)return'Good to see you again. A new streak starts today.';
+  if(!s.now)return S.days.length?'Good to see you again. A new streak starts today.':'Four short games make your first day.';
   if(s.now>=7)return s.now+' days running. That is real commitment.';
   return'Keep it going. Today makes '+(s.now+1)+'.';
 }
+const playedToday=g=>S.sessions.some(x=>x.g===g&&x.d===today());
+const doneToday=()=>plan().filter(playedToday);
 /* navigation */
 const nav=cur=>`<nav aria-label="Main">${[['home','Today'],['games','Games'],['progress','Progress'],['more','More']].map(([k,t])=>`<button data-go="${k}" ${k===cur?'aria-current="page"':''}>${t}</button>`).join('')}</nav>`;
-const wireNav=()=>on('[data-go]',e=>({home,games,progress,more})[e.dataset.go]());
-let inGame=false,from=null;
+let inGame=false,from=null,onTab=false,tab=null;
+/* one history step for the other tabs, so the phone's Back button returns to Today */
+const wireNav=()=>on('[data-go]',e=>{const k=e.dataset.go;
+  if(k==='home'){if(onTab){history.back();return}return home()}
+  tab={games,progress,more}[k];if(!onTab){onTab=true;try{history.pushState({t:1},'')}catch(x){}}tab()});
 try{history.replaceState({h:1},'')}catch(e){}
-addEventListener('popstate',()=>{inGame=false;(from||home)()});
+addEventListener('popstate',e=>{inGame=false;if(e.state&&e.state.t&&tab){tab()}else{onTab=false;home()}});
 const enter=()=>{if(!inGame){inGame=true;try{history.pushState({g:1},'')}catch(e){}}};
 const leave=()=>{if(inGame){inGame=false;try{history.back();return}catch(e){}}(from||home)()};
 const bar=(label,right)=>`<div class="row top"><button data-leave>${label}</button><span id="hud">${right||''}</span></div>`;
 function home(){
   inGame=false;
   const s=streaks(),best=g=>S.sessions.filter(x=>x.g===g&&!x.replay).reduce((m,x)=>Math.max(m,x.score),0);
+  const list=plan(),done=doneToday(),todays=g=>{const x=S.sessions.find(x=>x.g===g&&x.d===today());return x?'<b class="badge">✓ '+x.score.toLocaleString()+'</b>':''};
+  const label=s.done?'Play again':done.length&&done.length<list.length?`Carry on: ${list.length-done.length} to go`:'Start day '+(s.now+1);
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
-  <ul class="games">${plan().map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${best(g)?'Best '+best(g).toLocaleString():G[g][1]}</span></button></li>`).join('')}</ul>
-  <div class="pad"><button class="cta" id="go">${s.done?'Play again':'Start day '+(s.now+1)}</button></div>
+  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
+  <div class="pad"><button class="cta" id="go">${label}</button></div>
   <p class="msg" style="margin-top:20px"><button data-g="${thisTwist()[0]}" style="text-align:left"><span class="badge">This week’s twist:</span> ${G[thisTwist()[0]][0]}. ${thisTwist()[1]}</button></p>
   ${checkDue()?'<div class="pad" style="margin-top:16px"><button class="alt" id="ck">Monthly check-up is ready</button></div>':''}</main>${nav('home')}`);
   wireNav();
   on('#ck',checkup);
-  on('#go',()=>{from=home;workout(0,plan())});
+  on('#go',()=>{from=home;const rest=list.filter(g=>!playedToday(g));workout(0,rest.length?rest:list)});
   on('[data-g]',e=>{enter();from=home;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,list){
@@ -70,29 +83,32 @@ function workout(i,list){
   PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
+  r.replay=r.replay||playedToday(r.g);
   const prev=S.sessions.filter(x=>x.g===r.g&&!x.replay).map(x=>x.score);
   if(twist(r.g))r.note='Twist week. '+r.note;
   S.sessions.push({g:r.g,d:today(),t:Date.now(),score:r.score,note:r.note,replay:!!r.replay});
   const lastOne=flow&&flow.i===flow.list.length-1;
-  if(lastOne&&!S.days.includes(today()))S.days.push(today());
+  const finished=!S.days.includes(today())&&plan().every(playedToday);
+  if(finished)S.days.push(today());
   save();markPlayed();
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
   screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
-  ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
+  ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  if(typeof text==='function')text=text();
+  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;
-  const t={};S.sessions.filter(x=>x.d===today()).forEach(x=>{t[x.g]=Math.max(t[x.g]||0,x.score)});
-  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · replay':'Play'}</span></button></li>`;
+  const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
+  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
@@ -146,7 +162,7 @@ function flashGame(done){
 /* ---------- Grid Echo ---------- */
 function gridGame(done){
   const N=8;let n=0,len=(S.levels.grid||1)+2,score=0,right=0,longest=0;
-  intro('grid','Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.','',round);
+  intro('grid',()=>'Each round has two parts.<br><br><b>Watch:</b> squares light up one at a time. Don’t tap yet.<br><br><b>Your turn:</b> when the banner turns pink, '+(twist('grid')?'tap them <b>backwards</b>, last one first.':'tap them back in the same order.<br><br>Halfway through, you will tap them <b>backwards</b>.'),'',round);
   function round(){
     if(n===N){S.levels.grid=Math.max(1,len-2);return done({g:'grid',score,note:`${right} of ${N} patterns. Longest was ${longest}.`})}
     const back=n>=N/2||twist('grid'),seq=[];while(seq.length<len){const c=rnd(16);if(c!==seq[seq.length-1])seq.push(c)}
@@ -200,7 +216,7 @@ function wordGame(done){
     const slots=()=>$('#slots').innerHTML=targets.map((w,n)=>{const got=found.includes(w);return`<li class="${got?'got':over?'missed':''}" data-w="${n}"><p>${W.clues[w].replace('___','<u></u>')}</p><div class="slot">${[...w].map((ch,i)=>`<i>${got||over||i<(hints[w]||0)?ch.toUpperCase():''}</i>`).join('')}</div></li>`}).join('');
     const say=t=>$('#q').textContent=t;
     const typed=()=>picks.map(i=>letters[i]).join('');
-    const stop=()=>{clearTimeout(wait);wait=0};
+    const stop=()=>{cancel(wait);wait=0};
     const tiles=()=>{$('#tiles').innerHTML=letters.map((ch,i)=>`<button data-l="${i}" ${picks.includes(i)?'disabled':''}>${ch.toUpperCase()}</button>`).join('');on('[data-l]',e=>pick(+e.dataset.l));$('#en').textContent=typed().toUpperCase()};
     const pick=i=>{picks.push(i);tiles();check()};
     const clear=()=>{stop();picks=[];tiles()};
@@ -302,10 +318,12 @@ reg('firefly','Firefly Trail',0,done=>{
     els.forEach((e,i)=>{e.style.background=YE;if(i<k){e.style.background=PK;e.style.borderColor=WH}});place();
     let chosen=[],hit=0;const me=token;
     later(()=>{els.forEach(e=>{e.style.background=YE;e.style.borderColor=BL});$('#q').textContent='Follow them';
-      let start,last;
-      const step=t=>{if(token!==me)return;start??=t;const dt=Math.min(.05,(t-(last??t))/1000);last=t;
-        f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});place();
-        if(t-start<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
+      let last,gone=0;
+      /* keep the dots from sitting on top of each other */
+      const apart=()=>{for(let n=0;n<4;n++)f.forEach((o,i)=>f.slice(i+1).forEach(q=>{let dx=q.x-o.x,dy=q.y-o.y,d=Math.hypot(dx,dy)||.1;if(d<15){const push=(15-d)/2;dx/=d;dy/=d;o.x-=dx*push;o.y-=dy*push;q.x+=dx*push;q.y+=dy*push;const a=o.a;o.a=q.a;q.a=a}[o,q].forEach(p=>{p.x=Math.max(8,Math.min(92,p.x));p.y=Math.max(8,Math.min(92,p.y))})}))};
+      const step=t=>{if(token!==me)return;const dt=Math.min(.05,(t-(last??t))/1000);last=t;gone+=dt*1000;
+        f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});apart();place();
+        if(gone<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
       requestAnimationFrame(step)},2000);
     on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else oops();
       if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});score+=hit*(40+lvl*10);
@@ -346,7 +364,7 @@ q('back','Step Back',1,{rounds:24,text:'Shapes appear one at a time. Say if each
   const lead=i?null:trail.slice(0,n);trail.push(s);
   return{q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
     stage:svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,170),
-    show:lead&&{q:'Remember these, in order',ms:n*1100,html:lead.map(x=>svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,80)).join('')}}}});
+    show:lead&&{q:'Remember these, in order',ms:n*1100+600,html:`<div class="lead">${lead.map((x,k)=>`<figure>${svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,72)}<figcaption>${k+1}</figcaption></figure>`).join('')}</div>`}}}});
 const NAMES='Aroha Ben Chloe Dev Ella Finn Grace Hemi Isla Jack Kiri Liam Mia Nikau Olive Priya Quinn Ravi Sofia Tane Uma Vince Wiremu Zara Mason Leilani Oscar Ruby'.split(' ');
 const face=f=>svg(`<circle cx="50" cy="54" r="36" fill="${f[0]}"/>${['<path d="M14 50C10 6 90 6 86 50C70 24 30 24 14 50Z"/>','<path d="M16 56V30Q50 -4 84 30V56L74 30H26Z"/>','<circle cx="28" cy="24" r="15"/><circle cx="50" cy="17" r="16"/><circle cx="72" cy="24" r="15"/>','<path d="M20 34Q50 -10 80 34Z"/><rect x="14" y="30" width="72" height="8"/>'][f[1]].replace(/\/>/g,` fill="${f[2]}"/>`)}<circle cx="38" cy="50" r="4" fill="${NV}"/><circle cx="62" cy="50" r="4" fill="${NV}"/>${f[3]?`<g fill="none" stroke="${NV}" stroke-width="3"><circle cx="38" cy="50" r="10"/><circle cx="62" cy="50" r="10"/><path d="M48 50h4"/></g>`:''}<path d="${['M36 68Q50 82 64 68','M38 72H62','M40 74Q50 66 60 74'][f[4]]}" fill="none" stroke="${NV}" stroke-width="4"/>`,100,100,120);
 reg('face','Name That Face',1,done=>{
@@ -393,7 +411,7 @@ let ac;
 const tone=(f,ms=350)=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}};
 reg('sound','Sound Steps',1,done=>{
   const pads=[[PK,262],[BL,330],[YE,392],[WH,523]],seq=[rnd(4),rnd(4)];let k=0;
-  intro('sound','Four pads play a tune that grows by one note each time. Play it back. The pads light up, so it works on silent too.','',round);
+  intro('sound',()=>'Four pads play a tune that grows by one note each time. Play it '+(twist('sound')?'<b>backwards</b>, last note first':'back')+'. The pads light up, so it works on silent too.','',round);
   function round(){
     seq.push(rnd(4));k=0;
     screen(`${bar('Quit',`${seq.length} notes`)}<main><div class="banner watch" id="bn"><strong>Listen</strong><span>Watch the pads</span></div><div class="grid" style="grid-template-columns:1fr 1fr">${pads.map((p,i)=>`<button data-p="${i}" aria-label="Pad ${i+1}" style="background:${p[0]};opacity:.28" disabled></button>`).join('')}</div></main>`);
@@ -421,7 +439,7 @@ q('ink','Ink Clash',2,{seconds:60,text:'Name the <b>ink colour</b>, not the word
   const w=rnd(4),c=Math.random()<.25?w:(w+1+rnd(3))%4,box=(l>2||twist('ink'))&&Math.random()<.3;
   return{q:box?'Boxed: name the WORD':'Name the INK',answer:box?w:c,stage:`<div class="huge" style="color:${INK[c][1]};${box?`border:4px solid ${WH}`:''}">${INK[w][0]}</div>`,options:INK.map(x=>x[0][0]+x[0].slice(1).toLowerCase())}}});
 const arrow=(d,c)=>svg(`<path d="M50 6L90 50H66V94H34V50H10Z" fill="${c}" transform="rotate(${d*90} 50 50)"/>`,100,100,150);
-q('opp','Opposite Day',2,{seconds:60,text:'Tap the way the arrow points.<br><br>But when the arrow is <b>pink</b>, tap the opposite way.',make:l=>{
+q('opp','Opposite Day',2,{seconds:60,text:()=>'Tap the way the arrow points.<br><br>But when the arrow is <b>'+(twist('opp')?'blue':'pink')+'</b>, tap the opposite way.',make:l=>{
   const d=rnd(4),flip=Math.random()<Math.min(.5,.25+l*.04);
   const sw=twist('opp');return{q:flip?(sw?'Blue':'Pink')+': go opposite':(sw?'Pink':'Blue')+': go with it',cols:2,answer:flip?(d+2)%4:d,stage:arrow(d,flip!==sw?PK:BL),options:['Up','Right','Down','Left']}}});
 q('two','Two Minds',2,{rounds:20,text:'Each card has a letter and a number. When it is at the <b>top</b>, judge the letter. When it is at the <b>bottom</b>, judge the number.',make:l=>{
@@ -491,7 +509,9 @@ reg('ladder','Word Ladder',3,done=>{
     const draw=msg=>{
       const w=cur[cur.length-1];
       const opts=near(w).filter(x=>!cur.includes(x));
-      const next=path[path.indexOf(w)+1];
+      /* always offer one word that gets closer to the goal */
+      const dist={[goal]:0},queue=[goal];for(let i=0;i<queue.length;i++)near(queue[i]).forEach(x=>{if(!(x in dist)&&!cur.includes(x)){dist[x]=dist[queue[i]]+1;queue.push(x)}});
+      const next=opts.filter(x=>x in dist).sort((a,b)=>dist[a]-dist[b])[0];
       const show=shuffle([...new Set([...(next?[next]:[]),...sample(opts,6)])]).slice(0,6);
       screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Reach ${goal.toUpperCase()}</p><p class="fb">${msg}</p><div class="st huge" style="font-size:32px">${cur.map(c=>c.toUpperCase()).join('<br>')}<br><span style="color:var(--dim)">…${goal.toUpperCase()}</span></div><div class="opts" style="grid-template-columns:repeat(3,1fr)">${show.map(o=>`<button data-o="${o}">${o.toUpperCase()}</button>`).join('')}</div><div class="two"><button class="alt" id="undo">Step back</button><button class="alt" id="skip">Skip</button></div></main>`);
       on('[data-leave]',leave);
@@ -557,7 +577,9 @@ reg('cross','Mini Cross',3,done=>{
     if(pos<p.k.length-1)pos++;after();
   }
   function advance(){for(let i=1;i<=put.length;i++){const n=(cur+i)%put.length;if(!solved(put[n])){cur=n;break}}pos=Math.max(0,put[cur].k.findIndex(k=>!cells[k].v));draw()}
-  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();if(put[cur].k.every(k=>cells[k].v))oops()}
+  function after(){if(put.every(solved))return end();if(solved(put[cur]))return advance();draw();
+    /* one flash for a wrong word, not one for every letter typed after it */
+    const full=put[cur].k.every(k=>cells[k].v);if(full&&!put[cur].told)oops();put[cur].told=full}
   function end(){
     const got=put.filter(solved).length,secs=Math.round((Date.now()-t0)/1000);
     done({g:'cross',score:Math.max(0,got*150+(got===put.length?Math.max(0,300-secs):0)-help*30),note:`${got} of ${put.length} words in ${secs} seconds, ${help} hints.`});
@@ -715,7 +737,7 @@ reg('clear','Clear the Way',5,done=>{
   intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. Fewer moves score more.','',round);
   function round(){
     if(n===N){S.levels.clear=lvl;return done({g:'clear',score,note:`${right} of ${N} boards cleared. Level ${lvl}.`})}
-    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0;
+    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0,slid=-1,was=0;
     const draw=()=>{
       const c=cars[sel];
       screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Free the pink block</p><p class="fb">${moves} moves. Best is ${par}.</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
@@ -724,7 +746,9 @@ reg('clear','Clear the Way',5,done=>{
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
       on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
         const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
-        c.p=p;moves++;if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
+        /* further steps by the same block belong to the same move; going back to where it started cancels it */
+        if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
+        c.p=p;if(p===was){moves--}if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
     };
     draw();
@@ -839,7 +863,7 @@ const checkDue=()=>S.sessions.length>0&&!(S.checks||[]).some(c=>c.m===month());
 function checkSection(){
   const c=S.checks||[];
   return`<h2 class="pad sec" style="margin-top:30px">Monthly check-up</h2>
-  ${c.length?`<table><tr><th>Month</th>${CHECKS.map(x=>`<th>${x[1]} (${x[2]})</th>`).join('')}</tr>${[...c].reverse().map(r=>`<tr><td>${r.m}</td>${CHECKS.map(x=>`<td>${r[x[0]]}</td>`).join('')}</tr>`).join('')}</table><p class="msg">${c.length>1?CHECKS.map(([k,t,,dir])=>{const d=(c[c.length-1][k]-c[0][k])*dir;return`${t}: ${d>0?'better':d<0?'lower':'the same'} than your first.`}).join(' '):'This is your starting point. Lower is better for reaction time.'}</p>`:'<p class="msg">Three short tests you only take once a month, to compare with yourself over time.</p>'}
+  ${c.length?`<table><tr><th>Month</th>${CHECKS.map(x=>`<th>${x[1]} (${x[2]})</th>`).join('')}</tr>${[...c].reverse().map(r=>`<tr><td>${r.m}</td>${CHECKS.map(x=>`<td>${r[x[0]]}</td>`).join('')}</tr>`).join('')}</table><p class="msg">${c.length>1?CHECKS.map(([k,t,,dir])=>{const d=(c[c.length-1][k]-c[0][k])*dir;return`${t}: ${d?(k==='rt'?(d>0?'faster':'slower'):(d>0?'better':'worse'))+' than':'the same as'} your first.`}).join(' '):'This is your starting point. Lower is better for reaction time.'}</p>`:'<p class="msg">Three short tests you only take once a month, to compare with yourself over time.</p>'}
   <div class="pad" style="margin-top:12px"><button class="alt" id="ck">${checkDue()||!c.length?'Take the check-up':'Redo this month'}</button></div>`;
 }
 /* ---------- daily reminder ---------- */
@@ -915,16 +939,18 @@ lineup:['Use "at one end" and "just left of" clues first. They pin the most down
 const tipBox=g=>`<div class="how"><b>How to get better</b><ul>${TIPS[g].map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
 const oneTip=g=>TIPS[g][S.sessions.filter(x=>x.g===g).length%TIPS[g].length];
 /* ---------- feel: every tap is acknowledged, mistakes are unmistakable ---------- */
-const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const buzz=p=>{if(S.vib===false)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const click=(f,ms)=>{if(S.snd!==false)tone(f,ms)};
 function oops(){
-  buzz([70,50,70]);
+  buzz([90,60,90]);click(150,220);
+  document.querySelectorAll('.redflash').forEach(e=>e.remove());
   app.classList.remove('shake');void app.offsetWidth;app.classList.add('shake');
   setTimeout(()=>app.classList.remove('shake'),450);
   const f=document.createElement('div');f.className='redflash';f.innerHTML='<b>✕</b>';document.body.append(f);setTimeout(()=>f.remove(),550);
 }
 function ripple(e){
   const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled||!e.isTrusted)return;
-  buzz(15);
+  buzz(40);if(inGame&&!b.matches('[data-p],.grid button'))click(880,40);
   const r=b.getBoundingClientRect(),d=document.createElement('i');d.className='ripple';
   d.style.left=(e.clientX||r.left+r.width/2)+'px';d.style.top=(e.clientY||r.top+r.height/2)+'px';
   document.body.append(d);setTimeout(()=>d.remove(),400);
@@ -935,7 +961,10 @@ addEventListener('click',e=>{if(!inGame)ripple(e)},true);
 /* press a button by itself after a few seconds; tapping it sooner still works */
 function auto(sel,secs){
   const b=$(sel);if(!b)return;const label=b.textContent;
-  const tick=()=>{if(!b.isConnected)return;if(secs<=0)return b.click();b.textContent=`${label} · ${secs}`;if(!document.hidden)secs--;later(tick,1000)};
+  let timer,stopped=false;
+  const tick=()=>{if(!b.isConnected||stopped)return;if(secs<=0)return b.click();b.textContent=`${label} · ${secs}`;secs--;timer=later(tick,1000)};
+  /* touching the screen means you are still reading: stop counting */
+  addEventListener('pointerdown',e=>{if(!b.isConnected||b.contains(e.target))return;stopped=true;cancel(timer);b.textContent=label},{once:true});
   tick();
 }
 
@@ -989,11 +1018,18 @@ function chart(el,data,base){
 }
 /* ---------- backup ---------- */
 function more(){
-  screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
+  screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
+  <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 43b534</p>
+  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
   </div></main>${nav('more')}`);
   wireNav();reminderSection();
+  const flags=()=>{$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  on('#vib',()=>{S.vib=S.vib===false;save();flags()});on('#snd',()=>{S.snd=S.snd===false;save();flags()});
+  on('#vt',()=>{let ok=false;try{ok=!!navigator.vibrate&&navigator.vibrate([400,150,400])}catch(e){}
+    $('#vm').textContent=ok?'Two long buzzes were sent. If you felt nothing, turn on vibration and touch feedback in your phone settings, and turn off Battery Saver and Do Not Disturb.':'This browser refused to vibrate.'});
   on('#cp',()=>{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#cp').textContent='Copied').catch(()=>{$('#cp').textContent='Selected. Now copy it'})});
   let armed=false;
   on('#do',()=>{

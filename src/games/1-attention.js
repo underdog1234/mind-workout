@@ -19,10 +19,12 @@ reg('firefly','Firefly Trail',0,done=>{
     els.forEach((e,i)=>{e.style.background=YE;if(i<k){e.style.background=PK;e.style.borderColor=WH}});place();
     let chosen=[],hit=0;const me=token;
     later(()=>{els.forEach(e=>{e.style.background=YE;e.style.borderColor=BL});$('#q').textContent='Follow them';
-      let start,last;
-      const step=t=>{if(token!==me)return;start??=t;const dt=Math.min(.05,(t-(last??t))/1000);last=t;
-        f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});place();
-        if(t-start<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
+      let last,gone=0;
+      /* keep the dots from sitting on top of each other */
+      const apart=()=>{for(let n=0;n<4;n++)f.forEach((o,i)=>f.slice(i+1).forEach(q=>{let dx=q.x-o.x,dy=q.y-o.y,d=Math.hypot(dx,dy)||.1;if(d<15){const push=(15-d)/2;dx/=d;dy/=d;o.x-=dx*push;o.y-=dy*push;q.x+=dx*push;q.y+=dy*push;const a=o.a;o.a=q.a;q.a=a}[o,q].forEach(p=>{p.x=Math.max(8,Math.min(92,p.x));p.y=Math.max(8,Math.min(92,p.y))})}))};
+      const step=t=>{if(token!==me)return;const dt=Math.min(.05,(t-(last??t))/1000);last=t;gone+=dt*1000;
+        f.forEach(o=>{o.a+=(Math.random()-.5)*.5;o.x+=Math.cos(o.a)*speed*dt;o.y+=Math.sin(o.a)*speed*dt;if(o.x<8||o.x>92){o.a=Math.PI-o.a;o.x=Math.max(8,Math.min(92,o.x))}if(o.y<8||o.y>92){o.a=-o.a;o.y=Math.max(8,Math.min(92,o.y))}});apart();place();
+        if(gone<5000+lvl*250)requestAnimationFrame(step);else{$('#q').textContent=`Tap the ${k} you followed`;els.forEach(e=>e.disabled=false)}};
       requestAnimationFrame(step)},2000);
     on('[data-f]',e=>{const i=+e.dataset.f;if(chosen.includes(i))return;chosen.push(i);e.style.background=i<k?PK:NV;if(i<k)hit++;else oops();
       if(chosen.length===k){els.forEach((x,j)=>{x.disabled=true;if(j<k)x.style.borderColor=WH});score+=hit*(40+lvl*10);
@@ -63,7 +65,7 @@ q('back','Step Back',1,{rounds:24,text:'Shapes appear one at a time. Say if each
   const lead=i?null:trail.slice(0,n);trail.push(s);
   return{q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
     stage:svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,170),
-    show:lead&&{q:'Remember these, in order',ms:n*1100,html:lead.map(x=>svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,80)).join('')}}}});
+    show:lead&&{q:'Remember these, in order',ms:n*1100+600,html:`<div class="lead">${lead.map((x,k)=>`<figure>${svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,72)}<figcaption>${k+1}</figcaption></figure>`).join('')}</div>`}}}});
 const NAMES='Aroha Ben Chloe Dev Ella Finn Grace Hemi Isla Jack Kiri Liam Mia Nikau Olive Priya Quinn Ravi Sofia Tane Uma Vince Wiremu Zara Mason Leilani Oscar Ruby'.split(' ');
 const face=f=>svg(`<circle cx="50" cy="54" r="36" fill="${f[0]}"/>${['<path d="M14 50C10 6 90 6 86 50C70 24 30 24 14 50Z"/>','<path d="M16 56V30Q50 -4 84 30V56L74 30H26Z"/>','<circle cx="28" cy="24" r="15"/><circle cx="50" cy="17" r="16"/><circle cx="72" cy="24" r="15"/>','<path d="M20 34Q50 -10 80 34Z"/><rect x="14" y="30" width="72" height="8"/>'][f[1]].replace(/\/>/g,` fill="${f[2]}"/>`)}<circle cx="38" cy="50" r="4" fill="${NV}"/><circle cx="62" cy="50" r="4" fill="${NV}"/>${f[3]?`<g fill="none" stroke="${NV}" stroke-width="3"><circle cx="38" cy="50" r="10"/><circle cx="62" cy="50" r="10"/><path d="M48 50h4"/></g>`:''}<path d="${['M36 68Q50 82 64 68','M38 72H62','M40 74Q50 66 60 74'][f[4]]}" fill="none" stroke="${NV}" stroke-width="4"/>`,100,100,120);
 reg('face','Name That Face',1,done=>{
@@ -110,7 +112,7 @@ let ac;
 const tone=(f,ms=350)=>{try{ac??=new(self.AudioContext||self.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(.18,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}};
 reg('sound','Sound Steps',1,done=>{
   const pads=[[PK,262],[BL,330],[YE,392],[WH,523]],seq=[rnd(4),rnd(4)];let k=0;
-  intro('sound','Four pads play a tune that grows by one note each time. Play it back. The pads light up, so it works on silent too.','',round);
+  intro('sound',()=>'Four pads play a tune that grows by one note each time. Play it '+(twist('sound')?'<b>backwards</b>, last note first':'back')+'. The pads light up, so it works on silent too.','',round);
   function round(){
     seq.push(rnd(4));k=0;
     screen(`${bar('Quit',`${seq.length} notes`)}<main><div class="banner watch" id="bn"><strong>Listen</strong><span>Watch the pads</span></div><div class="grid" style="grid-template-columns:1fr 1fr">${pads.map((p,i)=>`<button data-p="${i}" aria-label="Pad ${i+1}" style="background:${p[0]};opacity:.28" disabled></button>`).join('')}</div></main>`);

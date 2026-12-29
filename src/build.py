@@ -42,6 +42,7 @@ for f,w in (('Dela+Gothic+One',None),('Work+Sans:wght@500',500),('Work+Sans:wght
 art=open('art.svg').read().replace('width="390" height="392" ','preserveAspectRatio="xMidYMid slice" ')
 js=data+'const ART='+json.dumps(art)+';\n'+open('app.js').read().replace('//GAMES',''.join(open(f).read() for f in sorted(glob.glob('games/*.js'))))
 css=fonts+open('style.css').read()
+js=js.replace('__VER__',hashlib.sha1((js+css).encode()).hexdigest()[:6])
 desc='Short brain games for speed, memory and words, with daily streaks and score graphs.'
 def page(head,body): return f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mind Workout</title>
@@ -50,7 +51,7 @@ safe=js.replace('</script','<\\/script')
 open('preview.html','w').write(page(f'<style>{css}</style>',f'<script>{safe}</script>'))
 P='../'
 open(P+'index.html','w').write(page('<meta name="theme-color" content="#0c0d1f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css">',
-  '<script src="app.js"></script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js")</script>'))
+  '<script src="app.js"></script><script>if("serviceWorker" in navigator){const had=navigator.serviceWorker.controller;navigator.serviceWorker.register("sw.js").then(r=>document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})}));if(had)navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!document.querySelector("[data-leave],textarea:focus"))location.reload()})}</script>'))
 open(P+'app.js','w').write(js);open(P+'style.css','w').write(css)
 json.dump(dict(name='Mind Workout',short_name='Mind Workout',description=desc,id='./',start_url='./',scope='./',display='standalone',orientation='portrait',background_color='#0c0d1f',theme_color='#0c0d1f',
   icons=[dict(src='icon-192.png',sizes='192x192',type='image/png'),dict(src='icon-512.png',sizes='512x512',type='image/png'),dict(src='icon-maskable.png',sizes='512x512',type='image/png',purpose='maskable')]),open(P+'manifest.webmanifest','w'))

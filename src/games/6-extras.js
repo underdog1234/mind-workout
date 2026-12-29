@@ -71,6 +71,6 @@ const checkDue=()=>S.sessions.length>0&&!(S.checks||[]).some(c=>c.m===month());
 function checkSection(){
   const c=S.checks||[];
   return`<h2 class="pad sec" style="margin-top:30px">Monthly check-up</h2>
-  ${c.length?`<table><tr><th>Month</th>${CHECKS.map(x=>`<th>${x[1]} (${x[2]})</th>`).join('')}</tr>${[...c].reverse().map(r=>`<tr><td>${r.m}</td>${CHECKS.map(x=>`<td>${r[x[0]]}</td>`).join('')}</tr>`).join('')}</table><p class="msg">${c.length>1?CHECKS.map(([k,t,,dir])=>{const d=(c[c.length-1][k]-c[0][k])*dir;return`${t}: ${d>0?'better':d<0?'lower':'the same'} than your first.`}).join(' '):'This is your starting point. Lower is better for reaction time.'}</p>`:'<p class="msg">Three short tests you only take once a month, to compare with yourself over time.</p>'}
+  ${c.length?`<table><tr><th>Month</th>${CHECKS.map(x=>`<th>${x[1]} (${x[2]})</th>`).join('')}</tr>${[...c].reverse().map(r=>`<tr><td>${r.m}</td>${CHECKS.map(x=>`<td>${r[x[0]]}</td>`).join('')}</tr>`).join('')}</table><p class="msg">${c.length>1?CHECKS.map(([k,t,,dir])=>{const d=(c[c.length-1][k]-c[0][k])*dir;return`${t}: ${d?(k==='rt'?(d>0?'faster':'slower'):(d>0?'better':'worse'))+' than':'the same as'} your first.`}).join(' '):'This is your starting point. Lower is better for reaction time.'}</p>`:'<p class="msg">Three short tests you only take once a month, to compare with yourself over time.</p>'}
   <div class="pad" style="margin-top:12px"><button class="alt" id="ck">${checkDue()||!c.length?'Take the check-up':'Redo this month'}</button></div>`;
 }

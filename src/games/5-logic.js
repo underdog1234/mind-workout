@@ -50,7 +50,7 @@ reg('clear','Clear the Way',5,done=>{
   intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. Fewer moves score more.','',round);
   function round(){
     if(n===N){S.levels.clear=lvl;return done({g:'clear',score,note:`${right} of ${N} boards cleared. Level ${lvl}.`})}
-    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0;
+    const{cars,par}=jam(Math.min(9,2+lvl));let moves=0,sel=0,slid=-1,was=0;
     const draw=()=>{
       const c=cars[sel];
       screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Free the pink block</p><p class="fb">${moves} moves. Best is ${par}.</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
@@ -59,7 +59,9 @@ reg('clear','Clear the Way',5,done=>{
       on('[data-b]',e=>{sel=+e.dataset.b;draw()});
       on('[data-m]',e=>{const d=+e.dataset.m,p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return oops();
         const hit=cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)));if(hit)return oops();
-        c.p=p;moves++;if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
+        /* further steps by the same block belong to the same move; going back to where it started cancels it */
+        if(slid!==sel){slid=sel;was=c.p;moves++}else if(c.p===was)moves++;
+        c.p=p;if(p===was){moves--}if(cars[0].p===4){right++;n++;score+=Math.max(100,300+par*40-(moves-par)*10);lvl=Math.min(7,lvl+1);draw();$('.fb').textContent='Clear!';app.querySelectorAll('[data-m],[data-b],#skip').forEach(b=>b.onclick=null);return later(round,1100)}draw()});
       on('#skip',()=>{n++;lvl=Math.max(1,lvl-1);round()});
     };
     draw();

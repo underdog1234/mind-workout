@@ -123,3 +123,7 @@ button:active:not(:disabled){scale:.93;filter:brightness(1.45)}
 #app.shake{animation:shake .42s}
 @keyframes shake{15%,55%{translate:-14px 0}35%,75%{translate:14px 0}90%{translate:-5px 0}}
 @media(prefers-reduced-motion:reduce){#app.shake,.ripple{animation:none}.ripple{display:none}}
+.go{margin-top:auto;position:sticky;bottom:0;background:var(--n);padding-top:14px;padding-bottom:14px}
+.lead{display:flex;justify-content:center;gap:14px}.lead figure{text-align:center;font-weight:700;color:var(--dim)}
+.clues li{padding:4px}.clues .slot{margin-top:3px}.clues .slot i{height:30px;line-height:30px;font-size:19px}
+@media(max-height:700px){.tbl{max-width:250px}.st .tbl{max-width:220px}.st .tbl svg{max-width:56px}.q{margin-top:8px}.opts{gap:8px;margin-top:10px}.opts button{min-height:50px}.opts button svg{max-width:52px}.how{margin-top:10px}}
