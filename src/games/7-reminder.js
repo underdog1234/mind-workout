@@ -13,7 +13,7 @@ function reminderSection(){
   box.innerHTML=`<h2 style="margin-top:22px">Daily reminder</h2>`+(can?`<p style="margin-top:12px">A notification once a day. Your phone needs to be online at that time.</p>
     <label class="row" style="margin-top:14px;font-weight:700">Time<select id="hr" style="width:auto">${[...Array(24)].map((_,h)=>`<option value="${h}" ${h===hour?'selected':''}>${hourName(h)}</option>`).join('')}</select></label>
     <button class="cta" id="ron" style="margin-top:14px">${cur?'Save new time':'Turn on'}</button><p class="msg" style="margin:10px 0" id="rst" aria-live="polite"></p>
-    ${cur?`<p><b>Last step.</b> Copy this code, open <a href="${SECRET}/${cur.saved?'':'new'}" target="_blank" rel="noopener" style="color:var(--b)">your GitHub secrets</a> and save it in a secret named <b>REMINDER</b>. Do this again each time the code changes. Keep it private.</p>
+    ${cur?`<p><b>Last step, for the app’s owner.</b> Reminders are only sent once this code is saved on the server, which only the person who set up the app can do. If that is you, copy this code, open <a href="${SECRET}/${cur.saved?'':'new'}" target="_blank" rel="noopener" style="color:var(--b)">your GitHub secrets</a> and save it in a secret named <b>REMINDER</b>. Do this again each time the code changes. Keep it private.</p>
     <textarea id="code" readonly aria-label="Reminder code">${JSON.stringify(cur)}</textarea><button class="alt" id="rcp">Copy code</button><button class="alt" id="roff" style="margin-top:14px">Turn off</button>`:''}`
     :`<p class="msg" style="margin:12px 0 0">Reminders work in the installed app, opened from its web address.</p>`);
   if(!can)return;

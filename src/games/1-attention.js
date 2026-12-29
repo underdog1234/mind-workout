@@ -58,7 +58,7 @@ let codeKey=[];
 q('code','Code Match',0,{text:'A key shows which number goes with each shape. Find the shape in the key and tap its number before the bar runs out.',make:(l,i)=>{
   if(!i)codeKey=sample([1,2,3,4,5,6,7,8,9],6);
   const k=Math.min(6,4+(l>2)+(l>4)),s=rnd(k);
-  return{q:'Which number?',cols:3,answer:s,limit:Math.max(2200,7000-l*450),stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
+  return{recap:'',noRecap:1,q:'Which number?',cols:3,answer:s,limit:Math.max(2200,7000-l*450),stage:`<div class="tbl" style="grid-template-columns:repeat(${k},1fr)">${SYM.slice(0,k).map(x=>`<div>${svg(`<g fill="${WH}">${x}</g>`,100,100,34)}</div>`).join('')}${codeKey.slice(0,k).map(d=>`<div style="color:${YE}">${d}</div>`).join('')}</div><div style="margin-top:16px">${svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,96)}</div>`,options:codeKey.slice(0,k).map(String)}}});
 /* memory */
 let trail=[];
 q('back','Step Back',1,{text:'Shapes appear one at a time. Is this one the same as the shape 2 before it? Tap Same or Different. As you improve, it looks further back.',make:(l,i)=>{
@@ -68,7 +68,7 @@ q('back','Step Back',1,{text:'Shapes appear one at a time. Is this one the same 
   const match=Math.random()<.35,target=trail[trail.length-n];
   let s=match?target:rnd(6);if(!match&&s===target)s=(s+1)%6;
   const lead=i?null:trail.slice(0,n);trail.push(s);
-  return{q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
+  return{recap:'',noRecap:1,q:`Same as ${n} back?`,answer:match?0:1,options:['Same','Different'],why:match?'It was the same':'It was different',
     stage:svg(`<g fill="${PK}">${SYM[s]}</g>`,100,100,170),
     show:lead&&{q:'Remember these, in order',ms:n*1100+600,html:`<div class="lead">${lead.map((x,k)=>`<figure>${svg(`<g fill="${BL}">${SYM[x]}</g>`,100,100,72)}<figcaption>${k+1}</figcaption></figure>`).join('')}</div>`}}}});
 const NAMES='Aroha Ben Chloe Dev Ella Finn Grace Hemi Isla Jack Kiri Liam Mia Nikau Olive Priya Quinn Ravi Sofia Tane Uma Vince Wiremu Zara Mason Leilani Oscar Ruby'.split(' ');

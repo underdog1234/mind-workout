@@ -5,8 +5,8 @@ const svg=(inner,w=100,h=100,px)=>`<svg viewBox="0 0 ${w} ${h}" width="${px||w}"
 /* make(level,i) -> {q, stage, options:[html], answer:index, cols, show:{html,ms,q}, limit, why, tip}
    A level goes up after two right in a row. Past level 10, time limits keep shrinking, so a run always ends. */
 function quiz(id,done,cfg){
-  let n=0,lvl=warm(id),right=0,streak=0,R;
-  const finish=why=>{S.levels[id]=lvl;done({g:id,score:R.score,note:`${right} right. Level ${lvl}. ${why}`})};
+  let n=0,lvl=warm(id),right=0,streak=0,R;const missed=[];
+  const finish=why=>{S.levels[id]=lvl;done({g:id,score:R.score,missed:missed.slice(-3),note:`${right} right. Level ${lvl}. ${why}`})};
   function next(){
     if(R.over())return;
     const r=cfg.make(lvl,n);
@@ -29,6 +29,8 @@ function quiz(id,done,cfg){
           $('#fb').textContent='Right';return later(next,limit?350:600)}
         streak=0;lvl=Math.max(1,lvl-1);
         if(b[i])b[i].classList.add('no');
+        const said=b[r.answer]?.textContent.trim(),asked=$('#st').textContent.replace(/\s+/g,' ').trim();
+        if(!r.noRecap&&(r.recap||said))missed.push(r.recap||`${asked&&asked.length<90&&asked.length>2?asked:r.q}: <b>${said}</b>`);
         R.lose(b[i]||b[r.answer]);$('#fb').classList.add('bad');
         $('#fb').textContent=(i<0?'Out of time. ':'')+(r.why||'The right one is highlighted');
         if(r.tip){ /* wait while they read */

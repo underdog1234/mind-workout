@@ -6,11 +6,11 @@ q('link','Missing Link',3,{text:'One word goes in front of all three words to ma
   const[a,ws]=deck[i%deck.length],known=new Set(LINKS.flatMap(([h,t])=>t.map(w=>h+w))),
     /* a wrong choice must not also make words with these three */
     opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a&&ws.filter(w=>known.has(x+w)).length<2),3)]);
-  return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
+  return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,recap:`<b>${a}</b>: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
 q('sharp','Sharp Sentence',3,{text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
   if(!i)deck=sample(SHARP,SHARP.length);
   const[body,a,why]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
-  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,options:mix}}});
+  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,recap:`<b>${opts[+a]}</b> ${why}`,options:mix}}});
 reg('ladder','Word Ladder',3,done=>{
   const words=[...new Set(Object.keys(W.clues).concat(W.ladder.split(' ')))];
   const near=w=>words.filter(x=>x.length===w.length&&[...x].filter((c,i)=>c!==w[i]).length===1);

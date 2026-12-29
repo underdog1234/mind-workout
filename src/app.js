@@ -68,7 +68,7 @@ function home(){
   screen(`<main><div class="art">${ART}</div>
   <div class="row pad" style="margin-top:16px;align-items:flex-end"><h1>Mind Workout</h1><p class="badge" style="text-align:right">${s.now} day streak</p></div>
   <p class="msg">${greeting()}</p>
-  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
+  <ul class="games">${list.map(g=>`<li><button data-g="${g}">${icon(g)}${G[g][0]}<span>${todays(g)||(best(g)?'Best '+best(g).toLocaleString():G[g][1])}</span></button></li>`).join('')}</ul>
   <div class="pad"><button class="cta" id="go">${label}</button></div>
   <p class="msg" style="margin-top:20px"><button data-g="${thisTwist()[0]}" style="text-align:left"><span class="badge">This week’s twist:</span> ${G[thisTwist()[0]][0]}. ${thisTwist()[1]}</button></p>
   ${checkDue()?'<div class="pad" style="margin-top:16px"><button class="alt" id="ck">Monthly check-up is ready</button></div>':''}</main>${nav('home')}`);
@@ -93,22 +93,27 @@ function result(r,flow){
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
-  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  ${(lastOne||finished)&&MILES[streaks().now]?`<p class="mile">🏅 ${MILES[streaks().now]}</p>`:''}
   ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
-  on('#next',()=>workout(flow.i+1,flow.list));auto('#next',6);
+  on('#next',()=>workout(flow.i+1,flow.list));
+  if(pb||(finished&&MILES[streaks().now])){confetti();cheer();setTimeout(cheer,260)}
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
-  live=null;
+  live=null;$('.confetti')?.remove();
   if(typeof text==='function')text=text();
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
-  on('[data-leave]',leave);on('#start',start);if(secs)auto('#start',secs);
+  /* the rules are shown the first time only; after that they fold away */
+  S.read??=[];const known=S.read.includes(g);
+  const rules=`<p style="margin-top:16px;font-size:18px">${text}</p>`;
+  screen(`${bar('Back')}<main><div class="center pad"><p class="bigicon">${icon(g)}</p><h1>${G[g][0]}</h1>${known?'':rules}${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${known?`<details class="help pad"><summary>How to play</summary>${rules}${tipBox(g)}</details>`:`<details class="help pad"><summary>Tips to get better</summary>${tipBox(g)}</details>`}<div class="pad go">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  on('#start',()=>{if(!known){S.read.push(g);save()}start()});on('[data-leave]',leave);if(secs)auto('#start',secs);
 }
 function games(){
   inGame=false;live=null;
   const t={};S.sessions.filter(x=>x.d===today()&&!x.replay).forEach(x=>{t[x.g]=x.score});
-  const row=g=>`<li><button data-g="${g}">${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
+  const row=g=>`<li><button data-g="${g}">${icon(g)}${G[g][0]}<span class="${g in t?'badge':''}">${g in t?'Today '+t[g].toLocaleString()+' · practice':'Play'}</span></button></li>`;
   screen(`<main><div class="pad" style="margin-top:20px"><h1>Games</h1><p class="msg" style="margin:8px 0 0">All ${Object.keys(G).length} are open any time.</p></div>
   <h2 class="pad sec">Today’s workout</h2><ul class="games">${plan().map(row).join('')}</ul>
   ${SKILLS.map((k,i)=>`<h2 class="pad sec">${k}</h2><ul class="games">${Object.keys(G).filter(g=>G[g][2]===i).map(row).join('')}</ul>`).join('')}</main>${nav('games')}`);
@@ -128,7 +133,7 @@ function newRun(finish){
   R.over=()=>{if(R.lives<=0)R.end('Out of lives.');else if(capped&&secs()>=CAP)R.end('That is your two minutes.');return R.done};
   R.left=()=>Math.max(0,Math.ceil(CAP-secs()));
   R.lose=el=>{R.lives--;oops(el);R.hud()};
-  R.hud=()=>{const h=$('#hud');if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
+  let shown=0;R.hud=()=>{const h=$('#hud');if(h&&R.score>shown){shown=R.score;cheer();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop')}if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
   R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div>${html}`);
     on('[data-leave]',()=>{R.done=true;clearInterval(iv);live=null;leave()});on('[data-fin]',()=>R.end('You finished early.'));R.hud()};
   /* a long puzzle cannot hold the workout up for ever */
@@ -323,12 +328,17 @@ function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
   <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version __VER__</p>
-  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
-  <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
-  <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
+  <h2 style="margin-top:30px">Easier to see</h2><button class="alt" id="pat" style="margin-top:14px"></button><button class="alt" id="big" style="margin-top:12px"></button>
+  <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Save or share your backup somewhere safe, such as your Drive or an email to yourself.</p>
+  <button class="cta" id="sh" style="margin-top:14px">Share backup</button><button class="alt" id="sf" style="margin-top:14px">Save backup file</button><p class="msg" style="margin:10px 0 0" id="bm" aria-live="polite"></p>
+  <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="alt" id="cp">Copy backup</button>
+  <h2 style="margin-top:34px">Restore</h2><label class="alt file">Choose a backup file<input type="file" id="rf" accept=".json,application/json"></label><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>
   </div></main>${nav('more')}`);
   wireNav();reminderSection();
-  const flags=()=>{$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  const flags=()=>{looks();$('#pat').textContent='Colour patterns: '+(S.pat?'on':'off');$('#big').textContent='Larger text: '+(S.big?'on':'off');$('#vib').textContent='Vibration: '+(S.vib===false?'off':'on');$('#snd').textContent='Tap sounds: '+(S.snd===false?'off':'on')};flags();
+  on('#pat',()=>{S.pat=!S.pat;save();flags()});on('#big',()=>{S.big=!S.big;save();flags()});
+  on('#sh',()=>backupFile(true));on('#sf',()=>backupFile(false));
+  $('#rf').onchange=async e=>{const f=e.target.files[0];if(f){$('#rs').value=await f.text();$('#st').textContent='File read. Now tap Restore scores.'}};
   on('#vib',()=>{S.vib=S.vib===false;save();flags()});on('#snd',()=>{S.snd=S.snd===false;save();flags()});
   on('#vt',()=>{let ok=false;try{ok=!!navigator.vibrate&&navigator.vibrate([400,150,400])}catch(e){}
     $('#vm').textContent=ok?'Two long buzzes were sent. If you felt nothing, turn on vibration and touch feedback in your phone settings, and turn off Battery Saver and Do Not Disturb.':'This browser refused to vibrate.'});
@@ -339,8 +349,8 @@ function more(){
     const ok=d&&d.v===1&&Array.isArray(d.days)&&Array.isArray(d.sessions)&&d.sessions.every(x=>G[x.g]&&Number.isFinite(x.score)&&/^\d{4}-\d\d-\d\d$/.test(x.d))&&d.days.every(x=>/^\d{4}-\d\d-\d\d$/.test(x));
     if(!ok){$('#st').textContent='That does not look like a backup.';return}
     if(!armed){armed=true;$('#do').textContent='Tap again to replace current scores';return}
-    S=Object.assign(blank(),d);save();home();
+    S=Object.assign(blank(),d);save();looks();home();
   });
 }
-home();
+looks();home();
 })();

@@ -1,6 +1,6 @@
 /* ---------- problem solving ---------- */
 const COL=[PK,BL,YE],KIND=['circle','square','triangle'];
-const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](COL[c])}</g>`).join(''),100,100,size);
+const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](paint(COL[c]))}</g>`).join(''),100,100,size);
 q('rule','Rule Finder',5,{text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
   /* every feature either runs along the row, shifts each row, or stays put within a row */
   const mode=()=>{const t=rnd(l<2?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
