@@ -94,12 +94,13 @@ function result(r,flow){
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
-  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}${trend(r.g,r.score,!!r.replay)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
   ${(lastOne||finished)&&MILES[streaks().now]?`<p class="mile">🏅 ${MILES[streaks().now]}</p>`:''}
   ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.list));
   if(pb||(finished&&MILES[streaks().now])){confetti();cheer();setTimeout(cheer,260)}
+  countUp($('.big'),r.score);
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
@@ -1266,6 +1267,30 @@ function backupFile(share){
   if(share&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:'Mind Workout backup'}).catch(()=>{});
   save_();
 }
+/* ---------- the graph on every results screen ---------- */
+/* first go of each day under the lives rules, as on the Progress tab; a practice go is drawn hollow at the end */
+function trend(g,score,practice){
+  const past=S.sessions.filter(x=>x.g===g&&!x.replay&&x.m).map(x=>x.score),all=(practice?[...past,score]:past).slice(-10);
+  const W_=320,H=132,n=all.length,max=Math.max(...all,1),min=Math.min(...all),low=Math.max(0,min-(max-min||max)*.35);
+  const x=i=>n===1?W_/2:16+i*(W_-32)/(n-1),y=v=>18+(1-(v-low)/(max-low||1))*(H-40);
+  const real=practice?n-1:n,pts=all.slice(0,real).map((v,i)=>x(i)+','+y(v)).join(' ');
+  const before=past.slice(practice?-5:-6,practice?past.length:-1),usual=before.length?before.reduce((a,b)=>a+b,0)/before.length:0;
+  const diff=Math.round(score-usual),say=!usual?'Play on another day to draw your line.':diff>0?`▲ ${diff.toLocaleString()} above your usual`:diff<0?`▼ ${(-diff).toLocaleString()} below your usual`:'Right on your usual';
+  const label=(i,t)=>`<text x="${Math.max(22,Math.min(W_-22,x(i)))}" y="${y(all[i])-9}" text-anchor="middle">${t}</text>`,hi=all.indexOf(max);
+  return`<div class="trend${usual&&diff>0?' up':''}"><svg viewBox="0 0 ${W_} ${H}" role="img" aria-label="Your last ${n} ${G[g][0]} scores. ${say}">
+  <line x1="0" x2="${W_}" y1="${H-14}" y2="${H-14}" class="axis"/>${usual?`<line x1="0" x2="${W_}" y1="${y(usual)}" y2="${y(usual)}" class="usual"/>`:''}
+  ${real>1?`<polyline class="path" pathLength="1" points="${pts}"/>`:''}${practice&&n>1?`<line class="hop" x1="${x(n-2)}" y1="${y(all[n-2])}" x2="${x(n-1)}" y2="${y(all[n-1])}"/>`:''}
+  ${all.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n-1?7:4}" class="${i===n-1?'now':''}${practice&&i===n-1?' hollow':''}" style="animation-delay:${(n>1?i/(n-1):0)*900}ms"/>`).join('')}
+  ${label(n-1,score.toLocaleString())}${hi!==n-1&&n-1-hi>1?label(hi,max.toLocaleString()):''}
+  <text x="0" y="${H-1}" class="end">${n>1?'Older':''}</text><text x="${W_}" y="${H-1}" text-anchor="end" class="end">Now</text></svg><p>${say}</p></div>`;
+}
+/* the score counts up to its value */
+function countUp(el,to){
+  if(!el||matchMedia('(prefers-reduced-motion: reduce)').matches||!to)return;
+  const t0=performance.now();
+  const step=t=>{if(!el.isConnected)return;const k=Math.min(1,(t-t0)/800);el.textContent=Math.round(to*(1-Math.pow(1-k,3))).toLocaleString();if(k<1)requestAnimationFrame(step)};
+  el.textContent='0';requestAnimationFrame(step);
+}
 
 /* ---------- today's workout: four skills, longest unplayed first ---------- */
 function plan(){
@@ -1320,7 +1345,7 @@ function chart(el,data,base){
 function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
-  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version b0b955</p>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version d0b81c</p>
   <h2 style="margin-top:30px">Easier to see</h2><button class="alt" id="pat" style="margin-top:14px"></button><button class="alt" id="big" style="margin-top:12px"></button>
   <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Save or share your backup somewhere safe, such as your Drive or an email to yourself.</p>
   <button class="cta" id="sh" style="margin-top:14px">Share backup</button><button class="alt" id="sf" style="margin-top:14px">Save backup file</button><p class="msg" style="margin:10px 0 0" id="bm" aria-live="polite"></p>

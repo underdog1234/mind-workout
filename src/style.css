@@ -160,3 +160,12 @@ button:active:not(:disabled){scale:.93;filter:brightness(1.45)}
 .pat .ink1{background:repeating-linear-gradient(45deg,#ff4f9f 0 7px,#7a1c49 7px 11px)}.pat .ink2{background:radial-gradient(#6b5300 35%,#ffd84a 40%) 0 0/12px 12px}.pat .ink1,.pat .ink2{-webkit-background-clip:text;background-clip:text;color:transparent!important}
 .file{display:flex;align-items:center;justify-content:center;margin-top:14px;cursor:pointer;position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%}
 .lg body,.lg .msg,.lg .how,.lg .missedlist,.lg .cmp div{font-size:18px}.lg .q{font-size:27px}.lg .fb,.lg .clues p,.lg .cl button,.lg .cur,.lg #app p:not(.big):not(.q),.lg #app li{font-size:19px}.lg .opts:not(.dense):not(.keys) button:not(.food),.lg .alt,.lg .cta,.lg .games button{font-size:22px}.lg .games span,.lg nav button{font-size:17px}.lg .opts.doors button,.lg .food{font-size:17px}
+.trend{width:100%;margin-top:16px}.trend svg{width:100%;height:auto;overflow:visible}.trend p{font-weight:700;color:var(--dim)}.trend.up p{color:var(--p)}
+.trend text{fill:var(--w);font:700 12px 'Work Sans',sans-serif}.trend .end{fill:var(--dim);font-weight:500;font-size:11px}
+.trend .axis{stroke:#2b2a5c}.trend .usual{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:5 5}
+.trend .path{fill:none;stroke:var(--p);stroke-width:3;stroke-linejoin:round;stroke-dasharray:1;animation:draw .9s ease-out both}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.trend .hop{stroke:var(--b);stroke-width:2;stroke-dasharray:4 4}
+.trend circle{fill:var(--p);transform-box:fill-box;transform-origin:center;animation:dot .35s ease-out both}.trend circle.hollow{fill:var(--n);stroke:var(--b);stroke-width:3}
+.trend circle.now{animation:dot .35s ease-out both,beat 1.1s ease-in-out 1.3s 3}@keyframes dot{from{opacity:0;transform:scale(0)}}@keyframes beat{50%{transform:scale(1.5)}}
+.cmp u i{animation:grow .8s ease-out both;transform-origin:left}@keyframes grow{from{transform:scaleX(0)}}
+@media(prefers-reduced-motion:reduce){.trend *,.cmp u i{animation:none!important}}

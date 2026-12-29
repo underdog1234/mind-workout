@@ -93,12 +93,13 @@ function result(r,flow){
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
-  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p>${r.replay?'':compare(r.score,prev)}${trend(r.g,r.score,!!r.replay)}<p class="msg">${r.note}</p>${r.missed&&r.missed.length?`<div class="missedlist"><b>What you missed</b><ul>${r.missed.map(m=>`<li>${m}</li>`).join('')}</ul></div>`:''}<p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
   ${(lastOne||finished)&&MILES[streaks().now]?`<p class="mile">🏅 ${MILES[streaks().now]}</p>`:''}
   ${lastOne||finished?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.list));
   if(pb||(finished&&MILES[streaks().now])){confetti();cheer();setTimeout(cheer,260)}
+  countUp($('.big'),r.score);
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
