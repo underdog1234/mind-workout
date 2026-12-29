@@ -6,8 +6,8 @@ const svg=(inner,w=100,h=100,px)=>`<svg viewBox="0 0 ${w} ${h}" width="${px||w}"
 function quiz(id,done,cfg){
   const N=cfg.rounds||10;let n=0,lvl=S.levels[id]||1,score=0,right=0,streak=0,clock=cfg.seconds||0,over=false;
   /* the clock has its own timer so a new question does not cancel it */
-  let ct=0;
-  const tick=()=>{if(over||!$('.qz[data-id="'+id+'"]'))return;if(!document.hidden)clock--;if(clock<=0)return finish();hud();ct=setTimeout(tick,1000)};
+  let ct=0,paused=false;
+  const tick=()=>{if(over||!$('.qz[data-id="'+id+'"]'))return;if(!document.hidden&&!paused)clock--;if(clock<=0)return finish();hud();ct=setTimeout(tick,1000)};
   const start=()=>{if(clock)ct=setTimeout(tick,1000);next()};
   const hud=()=>{const h=$('#hud');if(h)h.textContent=cfg.seconds?`${clock}s  ·  ${score}`:`${n+1} of ${N}`};
   function finish(){if(over)return;over=true;clearTimeout(ct);S.levels[id]=lvl;done({g:id,score,note:`${right} of ${n} right. Level ${lvl}.`})}
@@ -29,6 +29,9 @@ function quiz(id,done,cfg){
         if(ok){right++;streak++;score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}}
         else{streak=0;lvl=Math.max(1,lvl-1)}
         $('#fb').textContent=ok?'Right':r.why||'Not this time';n++;
+        if(!ok&&r.tip){ /* wait while they read; the clock stops too */
+          paused=true;o.insertAdjacentHTML('afterend',`<div class="how">${r.tip}<button class="cta" id="nxt">Got it</button></div>`);
+          on('#nxt',()=>{paused=false;next()});$('#nxt').scrollIntoView({block:'nearest'});return}
         later(next,ok?(cfg.seconds?300:700):(cfg.seconds?900:1500));
       };
       on('[data-o]',e=>answer(+e.dataset.o));

@@ -1,0 +1,31 @@
+/* ---------- how to get better ---------- */
+const TIPS={
+flash:['Rest your eyes on the middle and let the star register from the side. Do not chase it.','Name the middle shape to yourself first, then point to where the star was.'],
+odd:['Do not check fish one by one. Soften your gaze and let the different one stand out.','Sweep a row at a time when the sea gets crowded.'],
+firefly:['Picture your targets as the corners of one shape and watch that shape stretch.','Look at the middle of the group instead of jumping between dots.'],
+hold:['Name the shape in your head as your finger moves. It buys a split second.','After a slip, slow down a little. Being right beats being first.'],
+code:['Learn two or three pairs from the key first, so you stop looking up.','Say the number as you see the shape.'],
+grid:['Join the squares into a path or a letter shape as they light.','Group them in threes, like a phone number.','For backwards rounds, hold the last three squares clearest.'],
+back:['Quietly repeat the last few shapes by name: circle, star. Drop the oldest and add the new one.','If you lose the thread, guess and rebuild from the next two.'],
+face:['Pick one feature, such as glasses or hair, and tie it to the name with a silly picture.','Say the name while you look at the face.'],
+shop:['Sort the list into groups: fridge, cupboard, fruit and vegetables.','Make a short story that walks through the items.'],
+sound:['Give each pad a number and remember the tune as groups of three.','Hum along. Sound and position together stick better.'],
+lane:['Read the rule first, then look at the card. Say "shape" or "colour" to yourself.','Just after the rule changes, take an extra moment.'],
+ink:['Look at the bottom edge of the letters so the word is harder to read.','Say the colour silently before you tap.'],
+opp:['Check the arrow colour first, then the direction.','For the opposite colour, imagine the arrow’s tail and tap where it points.'],
+two:['Position first: top means letter, bottom means number. Only then read the card.','Ignore the half of the card you are not judging.'],
+word:['Read the whole sentence and think of the word before you look at the letters.','Look for common endings such as -ing, -er and -ed.','Shuffle the letters when you are stuck.'],
+link:['Start with the longest or oddest of the three words. Fewer things go in front of it.','Say each option aloud with all three words.'],
+sharp:['Read it aloud in your head. Clumsy wording is easier to hear than to see.','Shorter is usually clearer. For "it’s", check that "it is" fits.'],
+ladder:['Work from both ends: think what could sit one step before the goal.','Change the letters that differ from the goal first, but be ready to detour through another vowel.'],
+cross:['Do the clues you are sure of first. Their letters open up the rest.','The number in brackets rules out many guesses.'],
+sums:['Round to an easy number, work it out, then adjust.','For change, count up from the price to the note.','For percentages, find 10% first.'],
+more:['Estimate first. Only work it out exactly when the two are close.','For fractions, multiply across and compare. For deals, find the price of one.'],
+balance:['Start with a row or column that has only one gap: take the others away from the total.','After each square, look for a new line with one gap.'],
+path:['Look for pairs that make 10, such as 6 and 4.','Work backwards: take a big square off the target and look for what is left.'],
+rule:['Check one thing at a time: shape, then colour, then how many.','For each, ask whether it repeats along the row or takes turns.'],
+fit:['Pick one landmark, such as the longest arm, and see which way the short part turns off it.','Trace the shape clockwise in your head. A mirror image turns the wrong way.'],
+clear:['Work backwards: what blocks the pink one, and what blocks that?','Long blocks have the least room, so plan for them first.'],
+lineup:['Use "at one end" and "just left of" clues first. They pin the most down.','Treat two people who sit together as one block.']};
+const tipBox=g=>`<div class="how"><b>How to get better</b><ul>${TIPS[g].map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
+const oneTip=g=>TIPS[g][S.sessions.filter(x=>x.g===g).length%TIPS[g].length];

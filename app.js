@@ -79,14 +79,14 @@ function result(r,flow){
   const pb=!r.replay&&prev.length&&r.score>Math.max(...prev);
   const avg=prev.length?prev.slice(-5).reduce((a,b)=>a+b,0)/Math.min(5,prev.length):0;
   const line=r.replay?'Good practice. Your first go today is the one on the graph.':!prev.length?'That is your starting point.':pb?'A new personal best!':r.score>=avg?'Above your recent average.':'Some days are harder. Showing up counts.';
-  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p>
+  screen(`<main><div class="center pad"><h2>${G[r.g][0]}</h2><p class="big">${r.score.toLocaleString()}</p><p style="font-weight:700">${line}</p><p class="msg">${r.note}</p><p class="how" style="margin:18px 0 0"><b>Next time:</b> ${oneTip(r.g)}</p>
   ${lastOne?`<p class="badge" style="margin-top:22px;font-size:20px">Workout done. ${streaks().now} day streak.</p><p class="msg">A short walk now is good for your brain too.</p>`:''}</div>
   <div class="pad" style="margin-top:auto">${flow&&!lastOne?`<button class="cta" id="next">Next: ${G[flow.list[flow.i+1]][0]}</button>`:''}<button class="${flow&&!lastOne?'alt':'cta'}" id="end" style="margin-top:18px">${flow&&!lastOne?'Stop for now':from===games?'Back to games':'Back to today'}</button></div></main>`);
   on('#next',()=>workout(flow.i+1,flow.list));
   on('#end',leave);
 }
 function intro(g,text,extra,start){
-  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div><div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
+  screen(`${bar('Back')}<main><div class="center pad"><h1>${G[g][0]}</h1><p style="margin-top:16px;font-size:18px">${text}</p>${twist(g)?`<p class="badge" style="margin-top:18px">This week’s twist: ${thisTwist()[1]}</p>`:''}</div>${tipBox(g)}<div class="pad" style="margin-top:auto">${extra||''}<button class="cta" id="start">Start</button></div></main>`);
   on('[data-leave]',leave);on('#start',start);
 }
 function games(){
@@ -245,8 +245,8 @@ const svg=(inner,w=100,h=100,px)=>`<svg viewBox="0 0 ${w} ${h}" width="${px||w}"
 function quiz(id,done,cfg){
   const N=cfg.rounds||10;let n=0,lvl=S.levels[id]||1,score=0,right=0,streak=0,clock=cfg.seconds||0,over=false;
   /* the clock has its own timer so a new question does not cancel it */
-  let ct=0;
-  const tick=()=>{if(over||!$('.qz[data-id="'+id+'"]'))return;if(!document.hidden)clock--;if(clock<=0)return finish();hud();ct=setTimeout(tick,1000)};
+  let ct=0,paused=false;
+  const tick=()=>{if(over||!$('.qz[data-id="'+id+'"]'))return;if(!document.hidden&&!paused)clock--;if(clock<=0)return finish();hud();ct=setTimeout(tick,1000)};
   const start=()=>{if(clock)ct=setTimeout(tick,1000);next()};
   const hud=()=>{const h=$('#hud');if(h)h.textContent=cfg.seconds?`${clock}s  ·  ${score}`:`${n+1} of ${N}`};
   function finish(){if(over)return;over=true;clearTimeout(ct);S.levels[id]=lvl;done({g:id,score,note:`${right} of ${n} right. Level ${lvl}.`})}
@@ -268,6 +268,9 @@ function quiz(id,done,cfg){
         if(ok){right++;streak++;score+=100+lvl*20+Math.max(0,Math.round(60-(Date.now()-t0)/100));if(streak>=2){lvl=Math.min(10,lvl+1);streak=0}}
         else{streak=0;lvl=Math.max(1,lvl-1)}
         $('#fb').textContent=ok?'Right':r.why||'Not this time';n++;
+        if(!ok&&r.tip){ /* wait while they read; the clock stops too */
+          paused=true;o.insertAdjacentHTML('afterend',`<div class="how">${r.tip}<button class="cta" id="nxt">Got it</button></div>`);
+          on('#nxt',()=>{paused=false;next()});$('#nxt').scrollIntoView({block:'nearest'});return}
         later(next,ok?(cfg.seconds?300:700):(cfg.seconds?900:1500));
       };
       on('[data-o]',e=>answer(+e.dataset.o));
@@ -562,22 +565,50 @@ reg('cross','Mini Cross',3,done=>{
 /* ---------- maths ---------- */
 const money=c=>'$'+(c/100).toFixed(2);
 const near4=(r,step,fmt)=>{const s=new Set([r]);while(s.size<4){const v=r+(1+rnd(4))*step*(rnd(2)?1:-1);if(v>0)s.add(v)}const a=shuffle([...s]);return{answer:a.indexOf(r),options:a.map(fmt)}};
-q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts, splitting a bill and totals.',make:l=>{
-  const t=rnd(4);let text,r,step=100;
-  if(t===0){const note=l<4?2000:10000,c=(l<4?rnd(36)*50+100:rnd(900)*10+500);r=note-c;text=`It costs ${money(c)}. You pay with ${money(note)}. What change?`;step=50}
-  else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`}
-  else if(t===2){const n=2+rnd(l<4?3:5),each=(8+rnd(l<5?20:40))*(l<4?100:50);r=each;text=`A ${money(each*n)} bill, split between ${n}. Each pays?`;step=50}
-  else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50}
-  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r)}}});
-const frac=(n,d)=>({v:n/d,t:`${n}/${d}`});
-q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, the better deal. As many as you can in 60 seconds.',make:l=>{
+/* the easier way to do the exact sum that was missed */
+const short=c=>c%100?money(c):'$'+c/100;
+function changeTip(c,note){
+  const steps=[];let at=c;
+  for(const stop of[Math.ceil(c/100)*100,Math.ceil(c/1000)*1000,note])if(stop>at&&stop<=note){steps.push([stop-at,stop]);at=stop}
+  return`<b>Count up from the price.</b> Start at ${short(c)}. ${steps.map(([d,to])=>`Add ${short(d)} to reach ${short(to)}.`).join(' ')} ${steps.length>1?`Then add the jumps: ${steps.map(x=>short(x[0])).join(' + ')} = `:'The change is '}${short(note-c)}.`;
+}
+function offTip(p,off){
+  const ten=p/10,cut=p*off/100;
+  const how=off===50?`50% is half. Half of ${short(p)} is ${short(cut)}.`
+    :off===25?`25% is a quarter. Halve ${short(p)} to get ${short(p/2)}, then halve again: ${short(cut)}.`
+    :`10% of ${short(p)} is ${short(ten)}.${off>10?` ${off}% is ${off/10} lots of that: ${short(cut)}.`:''}`;
+  return`<b>Find the discount first.</b> ${how} Then ${short(p)} − ${short(cut)} = ${short(p-cut)}.`;
+}
+function splitTip(total,n,each){
+  const unit=each>=1000?1000:500,base=Math.floor(each/unit)*unit,rest=total-base*n;
+  if(!base)return`<b>Guess a round number, then adjust.</b> ${n} × $5 = ${short(n*500)}, which is ${short(n*500-total)} too much. ${short(n*500-total)} shared by ${n} is ${short(500-each)}, so each pays $5 − ${short(500-each)} = ${short(each)}.`;
+  return`<b>Take out the easy chunk.</b> ${n} × ${short(base)} = ${short(base*n)}. ${rest?`That leaves ${short(rest)}, and ${short(rest)} shared by ${n} is ${short(rest/n)}. So each pays ${short(base)} + ${short(rest/n)} = ${short(each)}.`:`That is the whole bill, so each pays ${short(each)}.`}`;
+}
+function totalTip(items){
+  const round=items.map(x=>Math.round(x/100)*100),rs=round.reduce((a,b)=>a+b,0),r=items.reduce((a,b)=>a+b,0),d=r-rs;
+  return`<b>Round, add, then fix.</b> In whole dollars: ${round.map(short).join(' + ')} = ${short(rs)}. ${d?`The real prices are ${short(Math.abs(d))} ${d>0?'more':'less'} altogether, so ${short(rs)} ${d>0?'+':'−'} ${short(Math.abs(d))} = ${short(r)}.`:`The rounding cancels out, so the total is ${short(r)}.`}`;
+}
+q('sums','Quick Sums',4,{rounds:10,text:'Everyday money sums: change, discounts, splitting a bill and totals. If you miss one, you will see an easier way to do it.',make:l=>{
+  const t=rnd(4);let text,r,step=100,tip;
+  if(t===0){const note=l<4?2000:10000,c=(l<4?rnd(36)*50+100:rnd(900)*10+500);r=note-c;text=`It costs ${money(c)}. You pay with ${money(note)}. What change?`;step=50;tip=changeTip(c,note)}
+  else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`;tip=offTip(p,off)}
+  else if(t===2){const n=2+rnd(l<4?3:5),each=(8+rnd(l<5?20:40))*(l<4?100:50);r=each;text=`A ${money(each*n)} bill, split between ${n}. Each pays?`;step=50;tip=splitTip(each*n,n,each)}
+  else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50;tip=totalTip(items)}
+  return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),tip}}});
+const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
+const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
+const percent=(p,n)=>{const v=p*n/100;return p===50?`50% of ${n} is half: ${v}.`:p===25?`25% of ${n} is half of half: ${v}.`:p===75?`75% of ${n} is ${n} less a quarter (${n/4}): ${v}.`:p===10?`10% of ${n} is ${n} ÷ 10: ${v}.`:`20% of ${n} is 10% (${n/10}) doubled: ${v}.`};
+q('more','Which Is More',4,{seconds:60,text:'Tap the bigger one. Or for prices, the better deal. As many as you can in 60 seconds. The clock stops while you read how to solve a miss.',make:l=>{
   const t=rnd(l<3?2:4);let a,b,title='Which is more?';
-  const one=()=>{if(t===0){const x=2+rnd(9+l*2),y=2+rnd(9+l*2);return rnd(2)?{v:x*y,t:`${x} × ${y}`}:{v:x+y*3,t:`${x} + ${y*3}`}}
-    if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`}}
-    if(t===2){const d=2+rnd(8);return frac(1+rnd(d-1),d)}
-    const n=pickOne([2,3,4,5,6,8,10,12]),each=(40+rnd(60))/100;const price=Math.round(n*each*100);return{v:-price/n,t:`${n} for ${money(price)}`}};
+  const one=()=>{if(t===0){const x=2+rnd(9+l*2),y=2+rnd(9+l*2);return rnd(2)?{v:x*y,t:`${x} × ${y}`,how:times(x,y)}:{v:x+y*3,t:`${x} + ${y*3}`,how:plus(x,y*3)}}
+    if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`,how:percent(p,n)}}
+    if(t===2){const d=2+rnd(8),n=1+rnd(d-1);return{v:n/d,t:`${n}/${d}`,n,d}}
+    const n=pickOne([2,3,4,5,6,8,10,12]),price=Math.round(n*(40+rnd(60)));const c=price/n,each=Number.isInteger(c)?c+'c':'about '+c.toFixed(1)+'c';return{v:-price/n,t:`${n} for ${money(price)}`,how:`${n} for ${money(price)}: ${price}c ÷ ${n} is ${each} each.`}};
   do{a=one();b=one()}while(Math.abs(a.v-b.v)<1e-6);if(t===3)title='Which is the better deal?';
-  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1}}});
+  const win=a.v>b.v?a:b;
+  const tip=t===2?`<b>Multiply across.</b> For ${a.t} and ${b.t}: ${a.n} × ${b.d} = ${a.n*b.d} goes with ${a.t}, and ${b.n} × ${a.d} = ${b.n*a.d} goes with ${b.t}. The bigger result wins, so it is ${win.t}.`
+    :`<b>${t===3?'Find the price of one.':'Break each side down.'}</b> ${a.how} ${b.how} So ${win.t} ${t===3?'is cheaper each':'is more'}.`;
+  return{q:title,answer:a.v>b.v?0:1,options:[a.t,b.t],cols:1,tip}}});
 reg('balance','Balance',4,done=>{
   const N=4;let n=0,score=0,right=0,lvl=S.levels.balance||1;
   intro('balance','Fill the empty squares so every row and column adds up to the number at its end. Tap a square, then a number.','',round);
@@ -587,15 +618,22 @@ reg('balance','Balance',4,done=>{
     const sum=(idx,get)=>idx.reduce((a,i)=>a+(get(i)||0),0);
     const rows=[...Array(z)].map((_,r)=>[...Array(z)].map((_,c)=>r*z+c)),colsI=[...Array(z)].map((_,c)=>[...Array(z)].map((_,r)=>r*z+c));
     const val=i=>holes.includes(i)?have[i]:v[i];
-    const draw=msg=>{
+    const lines=[...rows.map((l,i)=>[l,'Row '+(i+1)]),...colsI.map((l,i)=>[l,'Column '+(i+1)])];
+    const firstStep=()=>{
+      const gaps=l=>l.filter(i=>holes.includes(i)),[l,name]=lines.filter(x=>gaps(x[0]).length).sort((a,b)=>gaps(a[0]).length-gaps(b[0]).length)[0];
+      const total=sum(l,i=>v[i]),known=l.filter(i=>!holes.includes(i)).map(i=>v[i]),left=total-known.reduce((a,b)=>a+b,0);
+      return gaps(l).length===1?`<b>Start where there is one gap.</b> ${name} adds to ${total} and already has ${known.join(' + ')}. So its gap is ${total} − ${total-left} = ${left}.`
+        :`<b>Start with the fewest gaps.</b> ${name} needs ${left} from its ${gaps(l).length} empty squares. List what could make ${left}, then test each against the other lines.`;
+    };
+    const draw=(msg,help,solved)=>{
       const cell=i=>holes.includes(i)?`<button data-h="${i}" class="${i===sel?'sel':'hot'}">${have[i]||''}</button>`:`<div>${v[i]}</div>`;
       const tot=l=>`<div class="dim">${sum(l,i=>v[i])}</div>`;
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div><div class="opts" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin-top:18px"><button class="alt" id="skip">Skip</button></div></main>`);
+      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div><div class="opts" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin-top:18px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}</main>`);
       on('[data-leave]',leave);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
-        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved');app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}return draw('Not balanced yet')}draw()});
-      on('#skip',()=>{holes.forEach(h=>have[h]=v[h]);lvl=Math.max(1,lvl-1);n++;draw('One answer');app.querySelectorAll('[data-h],[data-d],#skip').forEach(b=>b.onclick=null);later(round,1800)});
+        if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);return later(round,1000)}return draw('Not balanced yet',firstStep())}draw()});
+      on('#skip',()=>{const help=firstStep();holes.forEach(h=>have[h]=v[h]);sel=-1;lvl=Math.max(1,lvl-1);n++;draw('One answer',help,true);app.querySelectorAll('[data-h],[data-d]').forEach(b=>b.onclick=null);on('#nxt',round)});
     };
     draw();
   }
@@ -609,16 +647,17 @@ reg('path','Number Path',4,done=>{
     const nb=i=>[i-4,i+4,i%4?i-1:-1,i%4<3?i+1:-1].filter(x=>x>=0&&x<16);
     let p;do{p=[rnd(16)];while(p.length<len){const o=nb(p[p.length-1]).filter(x=>!p.includes(x));if(!o.length)break;p.push(pickOne(o))}}while(p.length<len);
     const target=p.reduce((a,i)=>a+v[i],0);let mine=[];const t0=Date.now();
-    const draw=(msg,show)=>{
+    const draw=(msg,show,help)=>{
       const tot=mine.reduce((a,i)=>a+v[i],0);
-      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make ${target}</p><p class="fb">${msg||'So far: '+tot}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div><div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div></main>`);
+      screen(`${bar('Quit',`${n+1} of ${N}`)}<main><p class="q">Make ${target}</p><p class="fb">${msg||(tot>target?`Over by ${tot-target}. Tap the last square to undo it`:`So far: ${tot}. ${target-tot} to go`)}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</main>`);
       on('[data-leave]',leave);
       if(show)return;
       on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
         if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else return;
         if(mine.reduce((a,i)=>a+v[i],0)===target){right++;score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);n++;draw('Got it',mine);return later(round,900)}draw()});
       on('#clr',()=>{mine=[];draw()});
-      on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;draw('One way to do it',p);later(round,1800)});
+      on('#skip',()=>{lvl=Math.max(1,lvl-1);n++;let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
+        draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);on('#nxt',round)});
     };
     draw();
   }
@@ -634,7 +673,10 @@ q('rule','Rule Finder',5,{rounds:8,text:'Each row follows the same rules. Pick t
   const ans=f(2,2),seen=new Set([ans.join()]),opts=[ans];
   while(opts.length<4){const o=[...ans],j=rnd(l>3?3:2);o[j]=j===2?1+rnd(3):rnd(3);if(!seen.has(o.join())){seen.add(o.join());opts.push(o)}}
   shuffle(opts);
-  return{q:'What comes last?',answer:opts.indexOf(ans),stage:`<div class="tbl" style="grid-template-columns:repeat(3,1fr);max-width:264px">${[...Array(9)].map((_,i)=>i<8?`<div>${tile(...f(i/3|0,i%3),76)}</div>`:'<div style="color:var(--b)">?</div>').join('')}</div>`,options:opts.map(o=>tile(...o,70))}}});
+  const say=[0,1,2].slice(0,l>3?3:2).map(k=>{const g=[0,1,2].map(r=>[0,1,2].map(c=>f(r,c)[k])),name=['Shape','Colour','Number'][k];
+    return g.every(r=>r[0]===r[1]&&r[1]===r[2])?`${name} stays the same along each row.`:g[0].join()===g[1].join()&&g[1].join()===g[2].join()?`${name} is the same down each column.`:`${name} takes turns: every row has one of each.`});
+  const tip=`<b>Check one thing at a time.</b> ${say.join(' ')}`;
+  return{tip,q:'What comes last?',answer:opts.indexOf(ans),stage:`<div class="tbl" style="grid-template-columns:repeat(3,1fr);max-width:264px">${[...Array(9)].map((_,i)=>i<8?`<div>${tile(...f(i/3|0,i%3),76)}</div>`:'<div style="color:var(--b)">?</div>').join('')}</div>`,options:opts.map(o=>tile(...o,70))}}});
 const piece=(cells,fill=BL)=>{const mx=Math.min(...cells.map(c=>c[0])),my=Math.min(...cells.map(c=>c[1])),w=Math.max(...cells.map(c=>c[0]))-mx+1,h=Math.max(...cells.map(c=>c[1]))-my+1,d=Math.max(w,h);
   return svg(cells.map(([x,y])=>`<rect x="${(x-mx+(d-w)/2)*100/d+1}" y="${(y-my+(d-h)/2)*100/d+1}" width="${100/d-2}" height="${100/d-2}" fill="${fill}"/>`).join(''),100,100,84)};
 const norm=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>(x-mx)+':'+(y-my)).sort().join()};
@@ -839,6 +881,37 @@ function reminderSection(){
   on('#rcp',()=>{const t=$('#code');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#rcp').textContent='Copied').catch(()=>{$('#rcp').textContent='Selected. Now copy it'})});
   on('#roff',async()=>{try{const sub=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(sub)await sub.unsubscribe()}catch(e){}localStorage.removeItem(PUSH);reminderSection()});
 }
+/* ---------- how to get better ---------- */
+const TIPS={
+flash:['Rest your eyes on the middle and let the star register from the side. Do not chase it.','Name the middle shape to yourself first, then point to where the star was.'],
+odd:['Do not check fish one by one. Soften your gaze and let the different one stand out.','Sweep a row at a time when the sea gets crowded.'],
+firefly:['Picture your targets as the corners of one shape and watch that shape stretch.','Look at the middle of the group instead of jumping between dots.'],
+hold:['Name the shape in your head as your finger moves. It buys a split second.','After a slip, slow down a little. Being right beats being first.'],
+code:['Learn two or three pairs from the key first, so you stop looking up.','Say the number as you see the shape.'],
+grid:['Join the squares into a path or a letter shape as they light.','Group them in threes, like a phone number.','For backwards rounds, hold the last three squares clearest.'],
+back:['Quietly repeat the last few shapes by name: circle, star. Drop the oldest and add the new one.','If you lose the thread, guess and rebuild from the next two.'],
+face:['Pick one feature, such as glasses or hair, and tie it to the name with a silly picture.','Say the name while you look at the face.'],
+shop:['Sort the list into groups: fridge, cupboard, fruit and vegetables.','Make a short story that walks through the items.'],
+sound:['Give each pad a number and remember the tune as groups of three.','Hum along. Sound and position together stick better.'],
+lane:['Read the rule first, then look at the card. Say "shape" or "colour" to yourself.','Just after the rule changes, take an extra moment.'],
+ink:['Look at the bottom edge of the letters so the word is harder to read.','Say the colour silently before you tap.'],
+opp:['Check the arrow colour first, then the direction.','For the opposite colour, imagine the arrow’s tail and tap where it points.'],
+two:['Position first: top means letter, bottom means number. Only then read the card.','Ignore the half of the card you are not judging.'],
+word:['Read the whole sentence and think of the word before you look at the letters.','Look for common endings such as -ing, -er and -ed.','Shuffle the letters when you are stuck.'],
+link:['Start with the longest or oddest of the three words. Fewer things go in front of it.','Say each option aloud with all three words.'],
+sharp:['Read it aloud in your head. Clumsy wording is easier to hear than to see.','Shorter is usually clearer. For "it’s", check that "it is" fits.'],
+ladder:['Work from both ends: think what could sit one step before the goal.','Change the letters that differ from the goal first, but be ready to detour through another vowel.'],
+cross:['Do the clues you are sure of first. Their letters open up the rest.','The number in brackets rules out many guesses.'],
+sums:['Round to an easy number, work it out, then adjust.','For change, count up from the price to the note.','For percentages, find 10% first.'],
+more:['Estimate first. Only work it out exactly when the two are close.','For fractions, multiply across and compare. For deals, find the price of one.'],
+balance:['Start with a row or column that has only one gap: take the others away from the total.','After each square, look for a new line with one gap.'],
+path:['Look for pairs that make 10, such as 6 and 4.','Work backwards: take a big square off the target and look for what is left.'],
+rule:['Check one thing at a time: shape, then colour, then how many.','For each, ask whether it repeats along the row or takes turns.'],
+fit:['Pick one landmark, such as the longest arm, and see which way the short part turns off it.','Trace the shape clockwise in your head. A mirror image turns the wrong way.'],
+clear:['Work backwards: what blocks the pink one, and what blocks that?','Long blocks have the least room, so plan for them first.'],
+lineup:['Use "at one end" and "just left of" clues first. They pin the most down.','Treat two people who sit together as one block.']};
+const tipBox=g=>`<div class="how"><b>How to get better</b><ul>${TIPS[g].map(t=>`<li>${t}</li>`).join('')}</ul></div>`;
+const oneTip=g=>TIPS[g][S.sessions.filter(x=>x.g===g).length%TIPS[g].length];
 
 /* ---------- today's workout: four skills, longest unplayed first ---------- */
 function plan(){

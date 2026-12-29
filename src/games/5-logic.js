@@ -9,7 +9,10 @@ q('rule','Rule Finder',5,{rounds:8,text:'Each row follows the same rules. Pick t
   const ans=f(2,2),seen=new Set([ans.join()]),opts=[ans];
   while(opts.length<4){const o=[...ans],j=rnd(l>3?3:2);o[j]=j===2?1+rnd(3):rnd(3);if(!seen.has(o.join())){seen.add(o.join());opts.push(o)}}
   shuffle(opts);
-  return{q:'What comes last?',answer:opts.indexOf(ans),stage:`<div class="tbl" style="grid-template-columns:repeat(3,1fr);max-width:264px">${[...Array(9)].map((_,i)=>i<8?`<div>${tile(...f(i/3|0,i%3),76)}</div>`:'<div style="color:var(--b)">?</div>').join('')}</div>`,options:opts.map(o=>tile(...o,70))}}});
+  const say=[0,1,2].slice(0,l>3?3:2).map(k=>{const g=[0,1,2].map(r=>[0,1,2].map(c=>f(r,c)[k])),name=['Shape','Colour','Number'][k];
+    return g.every(r=>r[0]===r[1]&&r[1]===r[2])?`${name} stays the same along each row.`:g[0].join()===g[1].join()&&g[1].join()===g[2].join()?`${name} is the same down each column.`:`${name} takes turns: every row has one of each.`});
+  const tip=`<b>Check one thing at a time.</b> ${say.join(' ')}`;
+  return{tip,q:'What comes last?',answer:opts.indexOf(ans),stage:`<div class="tbl" style="grid-template-columns:repeat(3,1fr);max-width:264px">${[...Array(9)].map((_,i)=>i<8?`<div>${tile(...f(i/3|0,i%3),76)}</div>`:'<div style="color:var(--b)">?</div>').join('')}</div>`,options:opts.map(o=>tile(...o,70))}}});
 const piece=(cells,fill=BL)=>{const mx=Math.min(...cells.map(c=>c[0])),my=Math.min(...cells.map(c=>c[1])),w=Math.max(...cells.map(c=>c[0]))-mx+1,h=Math.max(...cells.map(c=>c[1]))-my+1,d=Math.max(w,h);
   return svg(cells.map(([x,y])=>`<rect x="${(x-mx+(d-w)/2)*100/d+1}" y="${(y-my+(d-h)/2)*100/d+1}" width="${100/d-2}" height="${100/d-2}" fill="${fill}"/>`).join(''),100,100,84)};
 const norm=c=>{const mx=Math.min(...c.map(p=>p[0])),my=Math.min(...c.map(p=>p[1]));return c.map(([x,y])=>(x-mx)+':'+(y-my)).sort().join()};
