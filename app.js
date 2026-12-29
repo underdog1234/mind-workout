@@ -286,6 +286,7 @@ function quiz(id,done,cfg){
     function ask(){
       $('#q').innerHTML=r.q;$('#st').innerHTML=r.stage||'';
       const o=$('#opts');o.style.gridTemplateColumns=`repeat(${r.cols||2},minmax(0,1fr))`;
+      o.className='opts'+(r.cls?' '+r.cls:'');
       o.innerHTML=r.options.map((h,i)=>`<button data-o="${i}">${h}</button>`).join('');
       const limit=r.limit&&Math.max(900,r.limit*Math.pow(.97,Math.max(0,right-18)));
       if(limit)$('#q').insertAdjacentHTML('beforebegin',`<div class="clock"><i style="animation-duration:${limit}ms"></i></div>`);
@@ -316,10 +317,13 @@ const q=(id,name,skill,cfg)=>reg(id,name,skill,done=>quiz(id,done,cfg));
 /* ---------- speed, attention and memory ---------- */
 const PK='#ff4f9f',BL='#7f9bff',WH='#f4f2ff',YE='#ffd84a',NV='#0c0d1f';
 const fishP='<path d="M8 50C24 24 56 24 74 50C56 76 24 76 8 50Z"/><path d="M70 50L94 30V70Z"/><circle cx="24" cy="44" r="6" fill="#0c0d1f"/>';
-q('odd','Odd Spot',0,{text:'One fish is swimming the other way. Tap it as fast as you can.',make:l=>{
-  const n=Math.min(36,12+l*3),a=rnd(n),dir=rnd(2);
-  return{q:'Find the odd one out',cols:l<5?4:6,answer:a,limit:Math.max(3500,9000-l*550),why:'It was the highlighted one',
-    options:[...Array(n)].map((_,i)=>`<svg viewBox="0 0 100 100" style="transform:scaleX(${(i===a)!==!!dir?-1:1}) rotate(${rnd(17)-8+(twist('odd')?180:0)}deg)" fill="${[PK,BL,WH][l>3?rnd(3):0]}">${fishP}</svg>`)}}});
+/* three ways to be odd: facing the other way, a different tail, or swimming at a slant */
+const fish=tail=>`<path d="M8 50C24 24 56 24 74 50C56 76 24 76 8 50Z"/>${tail?'<circle cx="82" cy="50" r="15"/>':'<path d="M70 50L94 30V70Z"/>'}<circle cx="24" cy="44" r="6" fill="#0c0d1f"/>`;
+q('odd','Odd Spot',0,{text:'One fish is different. It may face the other way, have a different tail or swim at a slant. Tap it as fast as you can.',make:l=>{
+  const n=Math.min(30,12+l*3),a=rnd(n),dir=rnd(2),how=rnd(l<2?1:3),upside=twist('odd')?180:0;
+  return{q:'Find the odd one out',cols:l<4?4:5,cls:'dense',answer:a,limit:Math.max(3500,9000-l*550),why:['It faced the other way','Its tail was different','It swam at a slant'][how],
+    options:[...Array(n)].map((_,i)=>{const odd=i===a,turn=upside+(how===2&&odd?32:rnd(13)-6);
+      return`<svg viewBox="0 0 100 100" style="transform:scaleX(${(how===0&&odd)!==!!dir?-1:1}) rotate(${turn}deg)" fill="${[PK,BL,WH][l>3&&how===0?rnd(3):0]}">${fish(how===1&&odd)}</svg>`})}}});
 reg('firefly','Firefly Trail',0,done=>{
   let lvl=warm('firefly'),right=0,R;
   intro('firefly','Some fireflies glow at the start. Keep your eyes on them while they all move, then tap the ones that glowed.','',()=>{
@@ -410,6 +414,8 @@ reg('face','Name That Face',1,done=>{
     meet();
   }
 });
+const FOOD={milk:'🥛',bread:'🍞',eggs:'🥚',apples:'🍎',rice:'🍚',cheese:'🧀',butter:'🧈',carrots:'🥕',onions:'🧅',coffee:'☕',honey:'🍯',bananas:'🍌',yoghurt:'🍦',chicken:'🍗',pasta:'🍝',lemons:'🍋',soap:'🧼',flour:'🌾',tomatoes:'🍅',potatoes:'🥔',juice:'🧃',jam:'🍓',tuna:'🐟',beans:'🫘',oats:'🥣',pears:'🍐',garlic:'🧄',sugar:'🍬',salt:'🧂',peas:'🟢'};
+const food=x=>`<i aria-hidden="true">${FOOD[x]}</i>`;
 const ITEMS='milk bread eggs apples rice cheese butter carrots onions coffee honey bananas yoghurt chicken pasta lemons soap flour tomatoes potatoes juice jam tuna beans oats pears garlic sugar salt peas'.split(' ');
 reg('shop','Shopping Run',1,done=>{
   let lvl=warm('shop'),right=0,R;
@@ -418,7 +424,7 @@ reg('shop','Shopping Run',1,done=>{
   function trip(){
     if(R.over())return;
     const k=Math.min(12,4+lvl),all=sample(ITEMS,Math.min(ITEMS.length,k*2)),list=all.slice(0,k);let gone=false;
-    R.show(`<main><p class="q">Your list: ${k} things</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li>${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
+    R.show(`<main><p class="q">Your list: ${k} things</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li data-item="${x}">${food(x)} ${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
     const next=()=>{if(!gone){gone=true;sums(0)}};on('#go',next);later(next,k*3000);
     function sums(i){
       if(i===3)return choose();
@@ -428,11 +434,11 @@ reg('shop','Shopping Run',1,done=>{
     }
     function choose(){
       let picked=0,hit=0;
-      R.show(`<div class="qz"><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" style="font-size:16px;min-height:52px">${x}</button>`).join('')}</div></div>`);
-      const over=()=>{app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;if(list.includes(b.dataset.i)&&!b.classList.contains('ok')){b.classList.add('missed');b.textContent='+ '+b.dataset.i}});
+      R.show(`<div class="qz"><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" class="food">${food(x)}<span>${x}</span></button>`).join('')}</div></div>`);
+      const over=()=>{app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;if(list.includes(b.dataset.i)&&!b.classList.contains('ok')){b.classList.add('missed');b.querySelector('span').textContent='+ '+b.dataset.i}});
         const clean=hit===k;if(clean){R.score+=200;lvl=Math.min(8,lvl+1);R.hud()}$('#fb').textContent=clean?'All of them':`${hit} of ${k}. The dashed ones were missed`;later(trip,clean?1400:3000)};
       on('[data-i]',e=>{const x=e.dataset.i;e.onclick=null;picked++;
-        if(list.includes(x)){e.classList.add('ok');e.textContent='✓ '+x;hit++;right++;R.score+=100;R.hud()}else{e.classList.add('no');e.textContent='✕ '+x;R.lose(e)}
+        if(list.includes(x)){e.classList.add('ok');e.querySelector('span').textContent='✓ '+x;hit++;right++;R.score+=100;R.hud()}else{e.classList.add('no');e.querySelector('span').textContent='✕ '+x;R.lose(e)}
         $('#fb').textContent=picked<k?`Pick ${k-picked} more`:'';if(picked===k||R.lives<=0)over()});
     }
   }
@@ -458,12 +464,12 @@ reg('sound','Sound Steps',1,done=>{
 /* ---------- flexibility ---------- */
 const SHP={circle:c=>`<circle cx="50" cy="50" r="36" fill="${c}"/>`,square:c=>`<rect x="16" y="16" width="68" height="68" fill="${c}"/>`,triangle:c=>`<path d="M50 10L92 84H8Z" fill="${c}"/>`};
 let rule=0;
-q('lane','Switch Lane',2,{text:'Tap the box that matches the card. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
+q('lane','Switch Lane',2,{text:'Each card belongs behind one of two doors. The heading says whether to match the <b>shape</b> or the <b>colour</b>, and it keeps changing.',make:(l,i)=>{
   if(!i)rule=0;else if(Math.random()<.15+l*.04)rule^=1;
   const shape=rnd(2),col=rnd(2),sw=twist('lane'),ans=(rule?col:shape)^sw;
   return{q:rule?'Sort by COLOUR':'Sort by SHAPE',answer:ans,limit:Math.max(1600,4200-l*260),why:rule?'This one was about colour':'This one was about shape',
     stage:svg(SHP[shape?'circle':'triangle'](col?PK:BL),100,100,160),
-    options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70),svg(SHP.circle(PK),100,100,70)])}}});
+    cls:'doors',options:(o=>sw?o.reverse():o)([svg(SHP.triangle(BL),100,100,70)+'<small>Blue triangle</small>',svg(SHP.circle(PK),100,100,70)+'<small>Pink circle</small>'])}}});
 const INK=[['BLUE',BL],['PINK',PK],['YELLOW',YE],['WHITE',WH]];
 let inkWord=false;
 q('ink','Ink Clash',2,{text:'Tap the <b>colour of the letters</b>, not the word. Later, if the word has a box around it, tap what the word says.',make:(l,i)=>{
@@ -477,54 +483,231 @@ q('two','Two Minds',2,{text:'A card with a letter and a number lands in one of t
   const top=rnd(2),L=pickOne([...'AEIUBDGKMR']),N=2+rnd(8),vowel='AEIOU'.includes(L),even=N%2===0;
   const slot=(on,label)=>`<div class="slot2${on?' on':''}"><small>${label}</small><b>${on?L+N:''}</b></div>`;
   return{q:'Yes or no?',why:top?`Top card: ${L} is ${vowel?'':'not '}a vowel`:`Bottom card: ${N} is ${even?'even':'odd'}`,answer:(top?vowel:even)?0:1,limit:Math.max(1600,5000-l*300),stage:slot(top,'Vowel?')+slot(!top,'Even?'),options:['Yes','No']}}});
+/* ---------- question bank for Sharp Sentence and Missing Link ----------
+   The right answer is always written first; the game shuffles the choices. Text after # is the reason shown after a miss. */
+const rows=s=>s.trim().split('\n').map(x=>x.split('#'));
+const SPELL=rows(`
+Definitely|Definately|Definitly#It has "finite" in the middle.
+Separate|Seperate|Seperete#There is "a rat" in separate.
+Necessary|Neccessary|Necesary#One collar, two sleeves: one c, two s.
+Occurred|Occured|Ocurred#Double c and double r.
+Accommodate|Accomodate|Acommodate#It is big enough for two c's and two m's.
+Receive|Recieve|Receeve#i before e, except after c.
+Rhythm|Rythm|Rhythym#Rhythm Helps Your Two Hips Move.
+Embarrass|Embarass|Embaras#Two r's and two s's.
+Calendar|Calender|Calandar#It ends in -dar.
+Privilege|Priviledge|Privelege#There is no d in privilege.
+Believe|Beleive|Belive#Never believe a lie: there is a "lie" in it.
+Friend|Freind|Frend#A friend to the end: it ends -iend.
+Weird|Wierd|Weerd#Weird breaks the i before e habit.
+Achieve|Acheive|Achive#i before e here.
+Address|Adress|Addres#Two d's and two s's.
+Beginning|Begining|Beggining#One g, two n's.
+Business|Buisness|Busness#It starts with "busi".
+Committee|Commitee|Comittee#Double m, double t, double e.
+Conscious|Concious|Consious#There is a "sci" in the middle.
+Disappear|Dissapear|Disapear#dis + appear: one s, two p's.
+Disappoint|Dissapoint|Disapoint#dis + appoint: one s, two p's.
+Environment|Enviroment|Envirnment#Remember the "iron" in environment.
+February|Febuary|Februry#Say the first r: Feb-ru-ary.
+Government|Goverment|Govenment#Govern + ment.
+Height|Hight|Heighth#It ends in -ght, with an e.
+Immediately|Immediatly|Imediately#Double m, and keep the e.
+Independent|Independant|Indipendent#It ends in -ent.
+Library|Libary|Librery#Say both r's.
+Millennium|Millenium|Milennium#Double l and double n.
+Mischievous|Mischievious|Mischevous#Three syllables: mis-chie-vous.
+Neighbour|Nieghbour|Neighber#ei, as in "eight".
+Noticeable|Noticable|Noticeible#Keep the e so the c stays soft.
+Parallel|Paralel|Parrallel#Two l's together, then one.
+Possession|Posession|Possesion#Two pairs of s.
+Publicly|Publically|Publicaly#Public + ly.
+Questionnaire|Questionaire|Questionnare#Two n's.
+Recommend|Reccommend|Recomend#re + commend.
+Restaurant|Restarant|Restraunt#It goes res-tau-rant.
+Schedule|Shedule|Schedual#It starts with "sch".
+Successful|Succesful|Successfull#Double c, double s, one l at the end.
+Tomorrow|Tommorow|Tomorow#One m, two r's.
+Truly|Truely|Truley#The e in true drops.
+Until|Untill|Untl#Only one l.
+Vacuum|Vaccum|Vacume#One c, two u's.
+Wednesday|Wensday|Wedensday#Think Wed-nes-day.
+Queue|Que|Queu#q, then ue twice.
+Gauge|Guage|Gage#a before u.
+Liaise|Liase|Liasie#There is an i on both sides of the a.
+Occasion|Occassion|Ocasion#Two c's, one s.
+Argument|Arguement|Arguemant#The e in argue drops.
+Acquire|Aquire|Acquier#There is a c before the q.
+Amateur|Amature|Amatuer#It ends in -eur.
+Cemetery|Cemetary|Cematery#All three vowels after c are e.
+Colleague|Collegue|Coleague#Double l and -ague.
+Conscience|Concience|Consience#con + science.
+Existence|Existance|Existense#It ends in -ence.
+Foreign|Foriegn|Forein#e before i, and a silent g.
+Guarantee|Garantee|Guarentee#gua, then ran.
+Harass|Harrass|Haras#One r, two s's.
+Maintenance|Maintainance|Maintenence#Main-ten-ance.
+`).map(([o,why])=>`Which is spelt correctly?|${o}#0#${why}`);
+const MEAN=rows(`
+brief|Concise|Lengthy|Vague|Ornate
+careful with money|Frugal|Lavish|Careless|Generous
+very tired|Exhausted|Elated|Alert|Serene
+to make better|Improve|Impair|Impose|Imply
+stubborn|Obstinate|Flexible|Timid|Humble
+honest and direct|Candid|Sly|Coy|Evasive
+to delay|Postpone|Hasten|Cancel|Arrange
+very large|Immense|Minute|Modest|Narrow
+happening every year|Annual|Daily|Ancient|Rare
+to agree to something|Consent|Contest|Conceal|Consult
+easily broken|Fragile|Sturdy|Supple|Dense
+friendly and pleasant|Amiable|Aloof|Hostile|Sullen
+to look at closely|Scrutinise|Glance|Ignore|Sketch
+full of energy|Vigorous|Listless|Placid|Feeble
+hard to understand|Obscure|Plain|Obvious|Simple
+to make less severe|Alleviate|Aggravate|Elevate|Allocate
+not able to be avoided|Inevitable|Optional|Unlikely|Invisible
+showing great care|Meticulous|Sloppy|Hasty|Casual
+to praise highly|Commend|Condemn|Command|Compare
+a short stay|Sojourn|Voyage|Exile|Parade
+willing to give|Generous|Stingy|Greedy|Wary
+lasting a very short time|Fleeting|Enduring|Constant|Tardy
+to say again|Reiterate|Retract|Refute|Restrain
+open to more than one meaning|Ambiguous|Precise|Certain|Literal
+calm and peaceful|Tranquil|Turbulent|Frantic|Rowdy
+to gather together|Assemble|Scatter|Dismiss|Divide
+extremely old|Ancient|Novel|Recent|Fresh
+to give up a job|Resign|Recruit|Retain|Promote
+eager to know things|Curious|Bored|Indifferent|Smug
+able to be done|Feasible|Absurd|Futile|Remote
+not often|Seldom|Often|Always|Daily
+to make bigger|Enlarge|Reduce|Compress|Trim
+a feeling of worry|Anxiety|Delight|Relief|Pride
+to keep away from|Avoid|Invite|Pursue|Greet
+very bright|Radiant|Dim|Murky|Drab
+lacking experience|Naive|Seasoned|Expert|Shrewd
+to put an end to|Abolish|Establish|Enforce|Extend
+kind to those in need|Compassionate|Callous|Stern|Distant
+plentiful|Abundant|Scarce|Sparse|Meagre
+to make up your mind|Decide|Dither|Doubt|Delay
+able to bend easily|Flexible|Rigid|Brittle|Solid
+to show to be true|Verify|Deny|Guess|Dispute
+a person new to something|Novice|Veteran|Mentor|Critic
+sensible and careful|Prudent|Reckless|Rash|Giddy
+to cause to happen|Provoke|Prevent|Protect|Prohibit
+dull and repetitive|Monotonous|Thrilling|Varied|Vivid
+`).map(([o])=>{const[m,...w]=o.split('|');return`Which word means ${m}?|${w.join('|')}#0#${w[0]} means ${m}.`});
+const OPP=rows(`
+scarce|Plentiful|Rare|Meagre|Thin
+ancient|Modern|Old|Aged|Antique
+expand|Shrink|Swell|Stretch|Grow
+generous|Mean|Giving|Kind|Lavish
+rigid|Flexible|Stiff|Firm|Hard
+arrive|Depart|Reach|Land|Enter
+accept|Refuse|Receive|Take|Agree
+victory|Defeat|Triumph|Success|Win
+shallow|Deep|Flat|Slight|Low
+gradual|Sudden|Slow|Steady|Gentle
+increase|Decrease|Rise|Boost|Gain
+public|Private|Open|Common|Shared
+brave|Timid|Bold|Daring|Heroic
+permit|Forbid|Allow|Let|Grant
+rough|Smooth|Coarse|Jagged|Uneven
+praise|Criticise|Applaud|Admire|Flatter
+temporary|Permanent|Passing|Brief|Interim
+borrow|Lend|Owe|Take|Keep
+maximum|Minimum|Most|Peak|Limit
+ally|Enemy|Friend|Partner|Helper
+humble|Arrogant|Modest|Meek|Shy
+include|Exclude|Contain|Involve|Cover
+fertile|Barren|Rich|Lush|Fruitful
+optimist|Pessimist|Dreamer|Idealist|Believer
+`).map(([o])=>{const[m,...w]=o.split('|');return`Which word is the opposite of ${m}?|${w.join('|')}#0#${w[0]} is the opposite of ${m}.`});
+const GRAM=rows(`
+They’re going to love it.|Their going to love it.#"They’re" is short for "they are".
+The dog wagged its tail.|The dog wagged it’s tail.#"It’s" only ever means "it is" or "it has".
+I could have gone.|I could of gone.#It is "could have". "Could of" is how it sounds.
+Fewer people came.|Less people came.#Use "fewer" for things you can count.
+She and I went home.|Her and me went home.#Try each alone: "she went", "I went".
+Your jacket is here.|You’re jacket is here.#"You’re" means "you are".
+The rain will affect the game.|The rain will effect the game.#"Affect" is the doing word. "Effect" is usually the result.
+He is taller than me.|He is taller then me.#"Than" compares. "Then" is about time.
+I saw it yesterday.|I seen it yesterday.#"Seen" needs "have" before it.
+Each of the boys has a hat.|Each of the boys have a hat.#"Each" is one, so it takes "has".
+Whose bag is this?|Who’s bag is this?#"Who’s" means "who is".
+Lie down and rest.|Lay down and rest.#You lie down. You lay something else down.
+There are two options.|There is two options.#Two options, so "are".
+Between you and me, it was dull.|Between you and I, it was dull.#After "between", use "me".
+The list of names is long.|The list of names are long.#The subject is "list", which is one thing.
+I have gone there before.|I have went there before.#After "have", use "gone".
+He did it himself.|He did it hisself.#The word is "himself".
+We were late.|We was late.#"We" takes "were".
+She doesn’t like it.|She don’t like it.#"She" takes "doesn’t".
+The team lost its way.|The team lost it’s way.#"Its" shows belonging, with no apostrophe.
+I paid too much.|I paid to much.#"Too" means more than enough.
+Who did you give it to? Tell me.|Who did you gave it to? Tell me.#After "did", use "give".
+The children’s toys are here.|The childrens’ toys are here.#"Children" is already plural, so add ’s.
+Two weeks’ notice|Two week’s notice#The notice belongs to two weeks.
+Please bring me that book.|Please bring me them book.#"That" for one thing.
+Neither answer is right.|Neither answer are right.#"Neither" is one, so "is".
+You did really well.|You did real good.#"Well" describes how you did it.
+The dog, which was wet, shook.|The dog, which was wet shook.#An extra detail needs a comma on both sides.
+Let’s eat, Grandma.|Lets eat, Grandma.#"Let’s" is short for "let us".
+I would have called.|I would of called.#It is "would have".
+He has broken the cup.|He has broke the cup.#After "has", use "broken".
+She swam all morning.|She swum all morning.#"Swum" needs "has" or "had".
+The news is good.|The news are good.#"News" is treated as one thing.
+It was a unique idea.|It was a very unique idea.#Unique already means one of a kind.
+The principal spoke to us.|The principle spoke to us.#A principal is a person. A principle is a rule.
+We walked past the shop.|We walked passed the shop.#"Passed" is what you did. "Past" is where.
+The weather was bad.|The whether was bad.#"Whether" means "if".
+I need some advice.|I need some advise.#Advice is the thing, advise is the action.
+Keep the dog on a loose lead.|Keep the dog on a lose lead.#"Lose" means to misplace.
+That is all right.|That is alright right.#"All right" says it once.
+`).map(([o,why])=>`Which is correct?|${o}#0#${why}`);
+const CLEAR=rows(`
+Because it rained, we left.|Due to the fact that it rained, we left.|It being the case of rain, we left.#"Because" does the work of five words.
+We will meet at noon.|We will proceed to have a meeting at noon.|A meeting will be met at noon.#Use the doing word: "meet".
+We are full now.|At this point in time, we are full.|We are currently at present full.#One word for time is enough.
+Please reply by Friday.|It would be appreciated if a reply was made by Friday.|Replying, do it by Friday please if.#Ask directly.
+She decided to go.|She made a decision to go.|A decision to go was made by her.#"Decided" beats "made a decision".
+It happened because he left.|The reason why is because he left.|He left, which is the reason as to why.#"The reason why is because" says it three times.
+The team won.|The team emerged as the victorious side.|Winning was what the team did do.#Say it straight.
+If it rains, we will stay in.|In the event that it should rain, we will stay in.|Should rain occur, staying in shall be done.#"If" is all you need.
+We can help.|We are in a position to be able to help.|Help is something we have the ability for.#"Can" says it.
+The shop is closed.|The shop is in a state of being closed.|Closure of the shop is currently a thing.#"Is closed" is enough.
+I will check the figures.|I will conduct a check of the figures.|Checking of figures will be undertaken by me.#Use "check" as the doing word.
+The road is blocked.|The road is blocked and obstructed.|There is a blockage which is blocking the road.#Do not say the same thing twice.
+Most people agree.|The majority of the people are in agreement.|Agreement is had by most of the people.#"Most people agree" is shorter and clear.
+He often runs.|He is often in the habit of running.|Running is a thing he often engages in.#"Often runs" covers it.
+Please return the form.|Please return back the completed form to us again.|The form should be returned back by you.#"Return" already means give back.
+The plan failed.|The plan did not succeed in being successful.|Failure was experienced by the plan.#One verb: "failed".
+She can sing.|She has the ability to sing.|Singing is within her capability set.#"Can" replaces "has the ability to".
+We talked about costs.|We had a discussion on the subject of costs.|Costs were a topic of discussion that was had.#"Talked about" is direct.
+The dog bit the man.|The man was the one who got bitten by the dog.|There was a biting of the man by the dog.#Put who did it first.
+I left early to catch the bus.|In order for the purpose of catching the bus, I left early.|The bus being caught was why early I left.#"To" is enough.
+This model is cheaper.|This model is more cheaper in price.|Price-wise, this model is of a cheaper nature.#"Cheaper" already compares price.
+Water boils at 100°C.|The boiling of water happens at the temperature of 100°C.|At 100°C is when water does its boiling.#Use the verb "boils".
+They arrived together.|They arrived together with each other.|Together, the two of them both arrived.#"Together" says it.
+Sam fixed the tap.|The tap underwent fixing by Sam.|It was Sam by whom the tap was fixed.#Name who did it, then what they did.
+The meeting was short.|The meeting was short in length of time.|Shortness was a quality of the meeting.#"Short" is enough.
+Turn off the lights when you leave.|When leaving, it is requested that lights be off.|Lights, upon your leaving, off they go.#Give the instruction plainly.
+We need more chairs.|There exists a need for additional chairs.|Chairs are something more of which we need.#"We need" is direct.
+The results surprised us.|The results came as a surprise to all of us here.|Surprise was what the results gave to us.#"Surprised" is the verb to use.
+`).map(([o,why])=>`Which is clearest?|${o}#0#${why}`);
+const SHARP=[...SPELL,...MEAN,...OPP,...GRAM,...CLEAR];
 /* ---------- language ---------- */
-const LINKS='sun:flower,light,burn|book:case,worm,mark|fire:work,place,man|foot:ball,print,step|rain:bow,coat,drop|snow:man,flake,board|hand:shake,writing,some|tooth:brush,paste,pick|water:fall,melon,proof|moon:light,walk,beam|horse:shoe,power,back|key:board,hole,ring|bed:room,time,rock|butter:fly,milk,scotch|cup:cake,board,hook|door:step,bell,mat|eye:lid,brow,sight|grass:hopper,land,roots|head:ache,line,light|jelly:fish,bean,roll|life:boat,guard,style|news:paper,letter,room|pan:cake,handle,fried|sea:shell,side,weed|star:fish,dust,board|tea:pot,spoon,cup|air:port,line,craft|back:yard,pack,bone|black:bird,board,mail|birth:day,place,mark|class:room,mate,work|day:dream,light,break|earth:quake,worm,bound|pine:apple,cone,wood|hair:brush,cut,pin|home:work,sick,town|ink:well,blot,stain|land:mark,slide,lord|night:fall,mare,gown|play:ground,mate,time|road:side,block,work|sand:paper,castle,box|ship:wreck,yard,mate|side:walk,line,show|some:one,thing,where|sweet:heart,corn,bread|time:table,less,line|wind:mill,screen,pipe|wheel:chair,barrow,house|pass:port,word,age|over:coat,board,look|out:side,fit,line|under:ground,water,stand|arm:chair,pit,band|ball:room,park,point|court:yard,room,ship|hot:dog,house,bed|lip:stick,balm,read|master:piece,mind,class|finger:print,nail,tip'.split('|').map(x=>{const[a,b]=x.split(':');return[a,b.split(',')]});
+const LINKS='sun:flower,light,burn|book:case,worm,mark|fire:work,place,man|foot:ball,print,step|rain:bow,coat,drop|snow:man,flake,board|hand:shake,writing,some|tooth:brush,paste,pick|water:fall,melon,proof|moon:light,walk,beam|horse:shoe,power,back|key:board,hole,ring|bed:room,time,rock|butter:fly,milk,scotch|cup:cake,board,hook|door:step,bell,mat|eye:lid,brow,sight|grass:hopper,land,roots|head:ache,line,light|jelly:fish,bean,roll|life:boat,guard,style|news:paper,letter,room|pan:cake,handle,fried|sea:shell,side,weed|star:fish,dust,board|tea:pot,spoon,cup|air:port,line,craft|back:yard,pack,bone|black:bird,board,mail|birth:day,place,mark|class:room,mate,work|day:dream,light,break|earth:quake,worm,bound|pine:apple,cone,wood|hair:brush,cut,pin|home:work,sick,town|ink:well,blot,stain|land:mark,slide,lord|night:fall,mare,gown|play:ground,mate,time|road:side,block,work|sand:paper,castle,box|ship:wreck,yard,mate|side:walk,line,show|some:one,thing,where|sweet:heart,corn,bread|time:table,less,line|wind:mill,screen,pipe|wheel:chair,barrow,house|pass:port,word,age|over:coat,board,look|out:side,fit,line|under:ground,water,stand|arm:chair,pit,band|ball:room,park,point|court:yard,room,ship|hot:dog,house,bed|lip:stick,balm,read|master:piece,mind,class|finger:print,nail,tip|after:noon,math,taste|any:one,thing,where|every:one,body,day|boat:house,yard,man|bath:room,tub,robe|blue:berry,print,bell|brain:storm,wave,wash|break:fast,down,through|camp:fire,site,ground|car:pet,go,ton|check:list,point,mate|corn:flakes,field,flour|country:side,man,woman|cross:road,word,bow|dish:cloth,washer,water|down:hill,stairs,pour|draw:back,bridge,string|drive:way,shaft,thru|drum:stick,beat,roll|farm:house,yard,land|feed:back,bag,lot|flag:pole,ship,stone|flash:light,back,card|fore:cast,head,ground|frame:work,up,less|gate:way,post,crash|gold:fish,mine,smith|grand:son,stand,parent|green:house,grocer,stone|guide:book,line,post|gun:powder,shot,fire|half:way,time,back|hall:mark,way,stand|heart:beat,break,felt|high:way,light,land|honey:comb,moon,dew|ice:berg,cap,breaker|jack:pot,knife,daw|jaw:bone,line,breaker|king:dom,fisher,pin|lady:bird,like,finger|lamp:shade,post,light|light:house,weight,ning|long:boat,hand,bow|main:land,stream,sail|milk:man,shake,maid|motor:bike,way,boat|neck:lace,tie,line|note:book,pad,worthy|nut:shell,meg,cracker|off:spring,shore,side|pad:lock,dock,dle|pay:roll,day,ment|pea:nut,cock,pod|pop:corn,gun,over|port:hole,folio,able|post:card,man,code|rail:way,road,line|red:wood,head,breast|sail:boat,cloth,fish|salt:water,bush,cellar|scare:crow,monger,dy|shoe:lace,horn,string|shop:keeper,lifter,front|sky:line,light,diver|slow:down,coach,poke|space:ship,craft,suit|stock:pile,room,market|sweat:shirt,band,shop|sword:fish,play,sman|table:spoon,cloth,ware|tail:gate,light,spin|team:mate,work,ster|thunder:storm,bolt,clap|tide:mark,way,line|tip:toe,off,top|toe:nail,hold,cap|tool:box,kit,bar|top:coat,soil,most|town:ship,house,hall|tree:house,top,line|turn:over,table,stile|up:hill,stairs,set|wall:paper,flower,nut|war:ship,fare,den|wash:room,stand,board|watch:dog,man,tower|week:end,day,night|wild:life,fire,cat|wood:land,pecker,work|work:shop,man,out|bag:pipe,ful,gage|bare:foot,back,ly|bee:hive,line,keeper|bull:dog,frog,dozer|bus:load,man,boy|candle:stick,light,wick|clock:wise,work,maker|cow:boy,shed,hide|dead:line,lock,pan|dust:bin,pan,man|ear:ring,drum,phone|egg:shell,plant,cup|fish:hook,net,monger|fox:glove,hole,hound|fruit:cake,less,ful|hay:stack,loft,fever|house:hold,boat,keeper|lime:stone,light,ade|lock:smith,down,jaw|love:bird,sick,ly|man:hole,kind,power|net:work,ball,ting|oat:meal,cake,en|paint:brush,work,ball|pig:tail,sty,let|quick:sand,silver,step|rose:mary,bud,wood|run:way,off,down|sheep:dog,skin,fold|sign:post,board,age|silver:ware,smith,fish|skate:board,park,r|soap:box,stone,suds|spear:mint,head,fish|sports:man,wear,car|steam:boat,ship,roller|sugar:cane,loaf,plum|summer:time,house,sault|swim:suit,wear,mer|take:off,over,away|tight:rope,wad,fisted|wheat:meal,germ,field|white:wash,board,bait|yard:stick,arm,age'.split('|').map(x=>{const[a,b]=x.split(':');return[a,b.split(',')]});
 let deck=[];
 q('link','Missing Link',3,{text:'One word goes in front of all three words to make new words. Find it.',make:(l,i)=>{
   if(!i)deck=sample(LINKS,LINKS.length);
-  const[a,ws]=deck[i%deck.length],opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a),3)]);
+  const[a,ws]=deck[i%deck.length],known=new Set(LINKS.flatMap(([h,t])=>t.map(w=>h+w))),
+    /* a wrong choice must not also make words with these three */
+    opts=shuffle([a,...sample(LINKS.map(x=>x[0]).filter(x=>x!==a&&ws.filter(w=>known.has(x+w)).length<2),3)]);
   return{q:'Which word joins these?',answer:opts.indexOf(a),why:`It was ${a}: ${ws.map(w=>a+w).join(', ')}`,stage:`<div class="huge" style="font-size:30px;line-height:1.6">${ws.map(w=>'___'+w).join('<br>')}</div>`,options:opts}}});
-const SHARP=[
-'Which is correct?|Their going to love it.|They’re going to love it.|There going to love it.#1',
-'Which is correct?|The dog wagged its tail.|The dog wagged it’s tail.#0',
-'Which is correct?|I could of gone.|I could have gone.#1',
-'Which is correct?|Fewer people came.|Less people came.#0',
-'Which is correct?|She and I went home.|Her and me went home.#0',
-'Which is correct?|You’re jacket is here.|Your jacket is here.#1',
-'Which is correct?|The rain will effect the game.|The rain will affect the game.#1',
-'Which is correct?|He is taller than me.|He is taller then me.#0',
-'Which is correct?|I seen it yesterday.|I saw it yesterday.#1',
-'Which is correct?|Each of the boys has a hat.|Each of the boys have a hat.#0',
-'Which is correct?|Who’s bag is this?|Whose bag is this?#1',
-'Which is correct?|Lie down and rest.|Lay down and rest.#0',
-'Which is clearest?|Due to the fact that it rained, we left.|Because it rained, we left.|It being the case of rain, we left.#1',
-'Which is clearest?|We will meet at noon.|We will proceed to have a meeting at noon.|A meeting will be met at noon.#0',
-'Which is clearest?|At this point in time, we are full.|We are currently at present full.|We are full now.#2',
-'Which is clearest?|Please reply by Friday.|It would be appreciated if a reply was made by Friday.|Replying, do it by Friday please if.#0',
-'Which is clearest?|She made a decision to go.|She decided to go.|A decision to go was made by her.#1',
-'Which is clearest?|The reason why is because he left.|He left, which is the reason as to why.|It happened because he left.#2',
-'Which word means brief?|Concise|Lengthy|Vague|Ornate#0',
-'Which word means careful with money?|Lavish|Frugal|Careless|Generous#1',
-'Which word means very tired?|Exhausted|Elated|Alert|Serene#0',
-'Which word means to make better?|Impair|Improve|Impose|Imply#1',
-'Which word is the opposite of scarce?|Rare|Plentiful|Meagre|Thin#1',
-'Which word means stubborn?|Obstinate|Flexible|Timid|Humble#0',
-'Which word means honest and direct?|Sly|Candid|Coy|Evasive#1',
-'Which word means to delay?|Hasten|Postpone|Cancel|Arrange#1',
-'Which is spelt correctly?|Definately|Definitely|Definitly#1',
-'Which is spelt correctly?|Seperate|Separate|Seperete#1',
-'Which is spelt correctly?|Necessary|Neccessary|Necesary#0',
-'Which is spelt correctly?|Occured|Ocurred|Occurred#2',
-'Which is spelt correctly?|Accommodate|Accomodate|Acommodate#0',
-'Which is spelt correctly?|Recieve|Receive|Receeve#1',
-'Which is spelt correctly?|Rhythm|Rythm|Rhythym#0',
-'Which is spelt correctly?|Embarass|Embarrass|Embaras#1',
-'Which is spelt correctly?|Calender|Calendar|Calandar#1',
-'Which is spelt correctly?|Privilege|Priviledge|Privelege#0'];
 q('sharp','Sharp Sentence',3,{text:'Pick the clearest sentence, the right word or the right spelling.',make:(l,i)=>{
   if(!i)deck=sample(SHARP,SHARP.length);
-  const[body,a]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
-  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why:'The highlighted one is best',options:mix}}});
+  const[body,a,why]=deck[i%deck.length].split('#'),[title,...opts]=body.split('|'),mix=shuffle([...opts]);
+  return{q:title,cols:1,answer:mix.indexOf(opts[+a]),why,options:mix}}});
 reg('ladder','Word Ladder',3,done=>{
   const words=[...new Set(Object.keys(W.clues).concat(W.ladder.split(' ')))];
   const near=w=>words.filter(x=>x.length===w.length&&[...x].filter((c,i)=>c!==w[i]).length===1);
@@ -655,6 +838,8 @@ q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting
   else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`;tip=offTip(p,off)}
   else if(t===2){const n=2+rnd(l<4?3:5),each=(8+rnd(l<5?20:40))*(l<4?100:50);r=each;text=`A ${money(each*n)} bill, split between ${n}. Each pays?`;step=50;tip=splitTip(each*n,n,each)}
   else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50;tip=totalTip(items)}
+  if(l>5&&rnd(2)){const m=2+rnd(3),n=2+rnd(3),x=(6+rnd(12))*(l>7?30:50),y=(4+rnd(10))*(l>7?30:50),note=m*x+n*y>4000?10000:5000,sum=m*x+n*y;r=note-sum;step=l>7?30:50;
+    text=`${m} coffees at ${money(x)} and ${n} muffins at ${money(y)}. You pay with ${money(note)}. What change?`;tip=`<b>One part at a time.</b> Coffees: ${m} × ${short(x)} = ${short(m*x)}. Muffins: ${n} × ${short(y)} = ${short(n*y)}. Together ${short(sum)}, so the change is ${short(note)} − ${short(sum)} = ${short(r)}.`}
   return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),tip}}});
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
@@ -665,7 +850,9 @@ q('more','Which Is More',4,{text:'Tap the bigger one, or for prices the better d
     if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`,how:percent(p,n)}}
     if(t===2){const d=2+rnd(8),n=1+rnd(d-1);return{v:n/d,t:`${n}/${d}`,n,d}}
     const n=pickOne([2,3,4,5,6,8,10,12]),price=Math.round(n*(40+rnd(60)));const c=price/n,each=Number.isInteger(c)?c+'c':'about '+c.toFixed(1)+'c';return{v:-price/n,t:`${n} for ${money(price)}`,how:`${n} for ${money(price)}: ${price}c ÷ ${n} is ${each} each.`}};
-  do{a=one();b=one()}while(Math.abs(a.v-b.v)<1e-6);if(t===3)title='Which is the better deal?';
+  /* the two sides start fairly close and get closer */
+  const near=Math.max(.08,.4-l*.035),gap=()=>Math.abs(a.v-b.v)/Math.max(Math.abs(a.v),Math.abs(b.v));
+  let tries=0;do{a=one();b=one()}while(Math.abs(a.v-b.v)<1e-6||(gap()>near&&++tries<300));if(t===3)title='Which is the better deal?';
   const win=a.v>b.v?a:b;
   const tip=t===2?`<b>Multiply across.</b> For ${a.t} and ${b.t}: ${a.n} × ${b.d} = ${a.n*b.d} goes with ${a.t}, and ${b.n} × ${a.d} = ${b.n*a.d} goes with ${b.t}. The bigger result wins, so it is ${win.t}.`
     :`<b>${t===3?'Find the price of one.':'Break each side down.'}</b> ${a.how} ${b.how} So ${win.t} ${t===3?'is cheaper each':'is more'}.`;
@@ -690,7 +877,7 @@ reg('balance','Balance',4,done=>{
     const draw=(msg,help,solved)=>{
       const cell=i=>holes.includes(i)?`<button data-h="${i}" class="${i===sel?'sel':'hot'}">${have[i]||''}</button>`:`<div>${v[i]}</div>`;
       const tot=l=>`<div class="dim">${sum(l,i=>v[i])}</div>`;
-      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
+      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}${solved?'':`<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div>`}<div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
         if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;R.score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d],#nxt').forEach(b=>b.onclick=null);$('#nxt')?.remove();return later(round,1000)}
@@ -702,7 +889,7 @@ reg('balance','Balance',4,done=>{
 });
 reg('path','Number Path',4,done=>{
   let right=0,lvl=warm('path'),R;
-  intro('path','Tap a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
+  intro('path','Slide your finger, or tap, along touching squares that add up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
     R=newRun(why=>{S.levels.path=lvl;done({g:'path',score:R.score,note:`${right} targets hit. Level ${lvl}. ${why}`})});round()});
   function round(){
     if(R.over())return;
@@ -713,13 +900,27 @@ reg('path','Number Path',4,done=>{
     const sum=()=>mine.reduce((a,i)=>a+v[i],0);
     const draw=(msg,show,help)=>{
       const tot=sum();
-      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
+      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl drag" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
       if(show)return;
-      on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
+      const fits=i=>!mine.includes(i)&&(!mine.length||nb(mine[mine.length-1]).includes(i));
+      const paint=()=>{const tot=sum();app.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('sel',mine.includes(+b.dataset.c)));$('.fb').textContent=tot>target?`Over by ${tot-target}. Slide back`:`So far: ${tot}. ${target-tot} to go`};
+      const settle=()=>{
+        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);R.hud();return later(round,900)}
+        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}paint()};
+      /* dragging: only the middle of a square counts, so a slanted stroke does not catch its neighbour */
+      const under=(x,y)=>{const b=document.elementFromPoint(x,y)?.closest('[data-c]');if(!b)return;const r=b.getBoundingClientRect();if(Math.abs(x-r.x-r.width/2)<r.width*.38&&Math.abs(y-r.y-r.height/2)<r.height*.38)return+b.dataset.c};
+      let dragged=false;
+      app.querySelectorAll('[data-c]').forEach(b=>b.onpointerdown=ev=>{
+        const from=+b.dataset.c;dragged=false;b.releasePointerCapture?.(ev.pointerId);
+        const move=m=>{const i=under(m.clientX,m.clientY);if(i===undefined||(!dragged&&i===from))return;
+          if(!dragged){dragged=true;if(!mine.includes(from)){if(!fits(from))mine=[];mine.push(from)}else mine.length=mine.indexOf(from)+1}
+          if(i===mine[mine.length-2])mine.pop();else if(fits(i)&&sum()<target)mine.push(i);paint()};
+        const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(dragged&&b.isConnected)settle()};
+        addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+      on('[data-c]',e=>{if(dragged){dragged=false;return}const i=+e.dataset.c,last=mine[mine.length-1];
         /* a tap that does not touch the path is only a nudge, not a mistake */
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else{e.classList.add('bad');return}
-        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);return later(round,900)}
-        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}draw()});
+        if(i===last)mine.pop();else if(fits(i))mine.push(i);else{e.classList.add('bad');return}
+        settle()});
       on('#clr',()=>{mine=[];draw()});
       on('#skip',()=>{lvl=Math.max(1,lvl-1);let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
         draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);R.lose();on('#nxt',round);auto('#nxt',15)});
@@ -732,13 +933,13 @@ const COL=[PK,BL,YE],KIND=['circle','square','triangle'];
 const tile=(k,c,count,size=84)=>svg([...Array(count)].map((_,i)=>`<g transform="translate(${count===1?20:count===2?6+i*46:2+i*33} ${count===1?20:count===2?30:35}) scale(${count===1?.6:count===2?.42:.3})">${SHP[KIND[k]](COL[c])}</g>`).join(''),100,100,size);
 q('rule','Rule Finder',5,{text:'Each row follows the same rules. Pick the piece that finishes the grid.',make:l=>{
   /* every feature either runs along the row, shifts each row, or stays put within a row */
-  const mode=()=>{const t=rnd(l<3?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
-  let fk=mode(),fc=mode();const fn=l>3?mode():()=>0;
+  const mode=()=>{const t=rnd(l<2?2:3),o=rnd(3),s=rnd(2)+1;return t===0?(r,c)=>(o+c)%3:t===1?(r,c)=>(o+r)%3:(r,c)=>(o+c+r*s)%3};
+  let fk=mode(),fc=mode();const fn=l>2?mode():()=>0;
   const f=(r,c)=>[fk(r,c),fc(r,c),fn(r,c)+1];
   const ans=f(2,2),seen=new Set([ans.join()]),opts=[ans];
-  while(opts.length<4){const o=[...ans],j=rnd(l>3?3:2);o[j]=j===2?1+rnd(3):rnd(3);if(!seen.has(o.join())){seen.add(o.join());opts.push(o)}}
+  while(opts.length<4){const o=[...ans],j=rnd(l>2?3:2);o[j]=j===2?1+rnd(3):rnd(3);if(!seen.has(o.join())){seen.add(o.join());opts.push(o)}}
   shuffle(opts);
-  const say=[0,1,2].slice(0,l>3?3:2).map(k=>{const g=[0,1,2].map(r=>[0,1,2].map(c=>f(r,c)[k])),name=['Shape','Colour','Number'][k];
+  const say=[0,1,2].slice(0,l>2?3:2).map(k=>{const g=[0,1,2].map(r=>[0,1,2].map(c=>f(r,c)[k])),name=['Shape','Colour','Number'][k];
     return g.every(r=>r[0]===r[1]&&r[1]===r[2])?`${name} stays the same along each row.`:g[0].join()===g[1].join()&&g[1].join()===g[2].join()?`${name} is the same down each column.`:`${name} takes turns: every row has one of each.`});
   const tip=`<b>Check one thing at a time.</b> ${say.join(' ')}`;
   return{tip,q:'What comes last?',answer:opts.indexOf(ans),stage:`<div class="tbl" style="grid-template-columns:repeat(3,1fr);max-width:264px">${[...Array(9)].map((_,i)=>i<8?`<div>${tile(...f(i/3|0,i%3),76)}</div>`:'<div style="color:var(--b)">?</div>').join('')}</div>`,options:opts.map(o=>tile(...o,70))}}});
@@ -750,8 +951,9 @@ q('fit','Turn and Fit',5,{text:'Which piece is the same as the one on top, only 
   const size=Math.min(7,4+(l>>1));let base,turns;
   do{base=[[0,0]];while(base.length<size){const[x,y]=pickOne(base),n=pickOne([[x+1,y],[x-1,y],[x,y+1],[x,y-1]]);if(!base.some(p=>p[0]===n[0]&&p[1]===n[1]))base.push(n)}
     turns=new Set([0,1,2,3].map(t=>norm(rot(base,t))))}while(turns.has(norm(flip(base)))||turns.size<4);
-  const right=rot(base,1+rnd(3)),wrong=sample([0,1,2,3],3).map(t=>rot(flip(base),t)),opts=shuffle([right,...wrong]);
-  return{q:'Which one fits?',answer:opts.indexOf(right),stage:piece(base,PK),options:opts.map(o=>piece(o)),why:'The others are mirror images'}}});
+  const by=1+rnd(3),right=rot(base,by),wrong=sample([0,1,2,3],3).map(t=>rot(flip(base),t)),opts=shuffle([right,...wrong]);
+  return{q:'Which one fits?',answer:opts.indexOf(right),stage:piece(base,PK),options:opts.map(o=>piece(o)),why:'The others are mirror images',
+    tip:`<b>Turn it in your head.</b> Turn the pink piece ${['a quarter turn to the right','half way round','a quarter turn to the left'][by-1]} and it matches. The other three are mirror images.<div class="spin" style="--t:${[90,180,-90][by-1]}deg">${piece(base,PK)}</div>`}}});
 /* sliding blocks on a 6x6 board; the pink one must reach the right edge */
 function solve(cars){
   const cells=(c,p)=>[...Array(c.n)].map((_,i)=>c.h?c.row*6+p+i:(p+i)*6+c.row);
@@ -776,7 +978,7 @@ function jam(min){
 }
 reg('clear','Clear the Way',5,done=>{
   let right=0,lvl=warm('clear'),R;
-  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Tap a block, then use the arrows. A slide of any length is one move. Using twice the best number costs a life.','',()=>{
+  intro('clear','Slide the blocks out of the way so the pink one can reach the gap on the right. Drag a block, or tap it and use the arrows. A slide of any length is one move. Using twice the best number costs a life.','',()=>{
     R=newRun(why=>{S.levels.clear=lvl;done({g:'clear',score:R.score,note:`${right} boards cleared. Level ${lvl}. ${why}`})});round()});
   function round(){
     if(R.over())return;
@@ -785,12 +987,22 @@ reg('clear','Clear the Way',5,done=>{
       const c=cars[sel];
       R.show(`<div class="qz"><p class="q">Free the pink block</p><p class="fb">${msg||`${moves} of ${max} moves. Best is ${par}.`}</p><div class="stage" style="border-right:6px solid var(--n);box-shadow:0 0 0 3px var(--b)">${cars.map((c,i)=>{const x=c.h?c.p:c.row,y=c.h?c.row:c.p;return`<button data-b="${i}" aria-label="Block ${i+1}" style="position:absolute;left:${x*100/6+.8}%;top:${y*100/6+.8}%;width:${(c.h?c.n:1)*100/6-1.6}%;height:${(c.h?1:c.n)*100/6-1.6}%;background:${i?BL:PK};touch-action:none;${i===sel?`box-shadow:inset 0 0 0 5px ${WH}`:''}"></button>`}).join('')}<span style="position:absolute;right:-8px;top:${2*100/6}%;height:${100/6}%;width:8px;background:${PK}"></span></div>
         <div class="two" style="margin-top:auto"><button class="alt" data-m="-1">${c.h?'← Left':'↑ Up'}</button><button class="alt" data-m="1">${c.h?'Right →':'↓ Down'}</button></div><div class="pad" style="margin:14px 0"><button class="alt" id="skip">Skip</button></div></div>`);
-      on('[data-b]',e=>{sel=+e.dataset.b;draw()});
+      let dragged=false;
+      app.querySelectorAll('[data-b]').forEach(b=>b.onpointerdown=ev=>{
+        const i=+b.dataset.b,k=cars[i],size=b.parentElement.clientWidth/6,at=k.h?ev.clientX:ev.clientY;let px=0;dragged=false;
+        const lo=-room(i,-1)*size,hi=room(i,1)*size;
+        const move=m=>{px=(k.h?m.clientX:m.clientY)-at;if(Math.abs(px)>8)dragged=true;if(dragged)b.style.transform=`translate${k.h?'X':'Y'}(${Math.max(lo,Math.min(hi,px))}px)`};
+        const up=m=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(!dragged||!b.isConnected)return;
+          b.style.transform='';sel=i;const n=m.type==='pointercancel'?0:Math.round(Math.max(lo,Math.min(hi,px))/size),p=k.p+n;
+          while(k.p!==p){step(Math.sign(n));if(cars[0].p===4||!moves)return}draw()};
+        addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+      on('[data-b]',e=>{if(dragged){dragged=false;return}sel=+e.dataset.b;draw()});
       on('[data-m]',e=>{if(!step(+e.dataset.m))oops(e)});
       on('#skip',()=>{lvl=Math.max(1,lvl-1);R.lose();if(!R.over())round()});
     };
     const free=(d)=>{const c=cars[sel],p=c.p+d,lead=d<0?p:p+c.n-1;if(p<0||p+c.n>6)return false;
       return!cars.some((o,i)=>i!==sel&&[...Array(o.n)].some((_,j)=>(o.h?o.row*6+o.p+j:(o.p+j)*6+o.row)===(c.h?c.row*6+lead:lead*6+c.row)))};
+    function room(i,d){const keep=sel,c=cars[i],was_=c.p;sel=i;let n=0;while(free(d)){c.p+=d;n++}c.p=was_;sel=keep;return n}
     function step(d){
       const c=cars[sel];if(!free(d))return false;const p=c.p+d;
       /* further steps by the same block belong to the same move; going back to where it started cancels it */
@@ -1072,7 +1284,7 @@ function chart(el,data,base){
 function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
-  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 2d1bef</p>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 38e586</p>
   <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Copy your backup somewhere safe, such as a note or an email to yourself.</p>
   <textarea id="bk" readonly aria-label="Your backup">${JSON.stringify(S)}</textarea><button class="cta" id="cp">Copy backup</button>
   <h2 style="margin-top:34px">Restore</h2><textarea id="rs" aria-label="Paste a backup here" placeholder="Paste a backup here"></textarea><button class="alt" id="do">Restore scores</button><p class="msg" style="margin:10px 0" id="st" aria-live="polite"></p>

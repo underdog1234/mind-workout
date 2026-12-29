@@ -30,6 +30,8 @@ q('sums','Quick Sums',4,{text:'Everyday money sums: change, discounts, splitting
   else if(t===1){const p=(1+rnd(l<5?10:30))*1000,off=pickOne(l<3?[10,50]:[10,20,25,30,40]);r=p*(100-off)/100;text=`${off}% off ${money(p)}. What do you pay?`;tip=offTip(p,off)}
   else if(t===2){const n=2+rnd(l<4?3:5),each=(8+rnd(l<5?20:40))*(l<4?100:50);r=each;text=`A ${money(each*n)} bill, split between ${n}. Each pays?`;step=50;tip=splitTip(each*n,n,each)}
   else{const items=[...Array(l<4?3:4)].map(()=>(1+rnd(12))*50+(l>5?rnd(5)*10:0));r=items.reduce((a,b)=>a+b,0);text=`Total these: ${items.map(money).join(', ')}`;step=50;tip=totalTip(items)}
+  if(l>5&&rnd(2)){const m=2+rnd(3),n=2+rnd(3),x=(6+rnd(12))*(l>7?30:50),y=(4+rnd(10))*(l>7?30:50),note=m*x+n*y>4000?10000:5000,sum=m*x+n*y;r=note-sum;step=l>7?30:50;
+    text=`${m} coffees at ${money(x)} and ${n} muffins at ${money(y)}. You pay with ${money(note)}. What change?`;tip=`<b>One part at a time.</b> Coffees: ${m} × ${short(x)} = ${short(m*x)}. Muffins: ${n} × ${short(y)} = ${short(n*y)}. Together ${short(sum)}, so the change is ${short(note)} − ${short(sum)} = ${short(r)}.`}
   return{q:'Work it out',stage:`<p style="font-size:24px;font-weight:700;line-height:1.5">${text}</p>`,...near4(r,step,money),why:'It was '+money(r),tip}}});
 const times=(x,y)=>{const[s,b]=x<y?[x,y]:[y,x];return b>10&&b%10?`${s} × ${b} is ${s} × ${b-b%10} = ${s*(b-b%10)}, plus ${s} × ${b%10} = ${s*(b%10)}, making ${x*y}.`:`${x} × ${y} = ${x*y}.`};
 const plus=(x,y)=>y%10?`${x} + ${y}: add ${y-y%10} to get ${x+y-y%10}, then ${y%10} to get ${x+y}.`:`${x} + ${y} = ${x+y}.`;
@@ -40,7 +42,9 @@ q('more','Which Is More',4,{text:'Tap the bigger one, or for prices the better d
     if(t===1){const p=pickOne([10,20,25,50,75]),n=(1+rnd(20))*20;return{v:p*n/100,t:`${p}% of ${n}`,how:percent(p,n)}}
     if(t===2){const d=2+rnd(8),n=1+rnd(d-1);return{v:n/d,t:`${n}/${d}`,n,d}}
     const n=pickOne([2,3,4,5,6,8,10,12]),price=Math.round(n*(40+rnd(60)));const c=price/n,each=Number.isInteger(c)?c+'c':'about '+c.toFixed(1)+'c';return{v:-price/n,t:`${n} for ${money(price)}`,how:`${n} for ${money(price)}: ${price}c ÷ ${n} is ${each} each.`}};
-  do{a=one();b=one()}while(Math.abs(a.v-b.v)<1e-6);if(t===3)title='Which is the better deal?';
+  /* the two sides start fairly close and get closer */
+  const near=Math.max(.08,.4-l*.035),gap=()=>Math.abs(a.v-b.v)/Math.max(Math.abs(a.v),Math.abs(b.v));
+  let tries=0;do{a=one();b=one()}while(Math.abs(a.v-b.v)<1e-6||(gap()>near&&++tries<300));if(t===3)title='Which is the better deal?';
   const win=a.v>b.v?a:b;
   const tip=t===2?`<b>Multiply across.</b> For ${a.t} and ${b.t}: ${a.n} × ${b.d} = ${a.n*b.d} goes with ${a.t}, and ${b.n} × ${a.d} = ${b.n*a.d} goes with ${b.t}. The bigger result wins, so it is ${win.t}.`
     :`<b>${t===3?'Find the price of one.':'Break each side down.'}</b> ${a.how} ${b.how} So ${win.t} ${t===3?'is cheaper each':'is more'}.`;
@@ -65,7 +69,7 @@ reg('balance','Balance',4,done=>{
     const draw=(msg,help,solved)=>{
       const cell=i=>holes.includes(i)?`<button data-h="${i}" class="${i===sel?'sel':'hot'}">${have[i]||''}</button>`:`<div>${v[i]}</div>`;
       const tot=l=>`<div class="dim">${sum(l,i=>v[i])}</div>`;
-      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div><div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
+      R.show(`<div class="qz"><p class="q">Make it balance</p><p class="fb">${msg||''}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(${z+1},1fr)">${rows.map(r=>r.map(cell).join('')+tot(r)).join('')}${colsI.map(tot).join('')}<span style="background:none"></span></div></div>${help?`<div class="how">${help}${solved?'<button class="cta" id="nxt">Got it</button>':''}</div>`:''}${solved?'':`<div class="opts keys" style="grid-template-columns:repeat(5,1fr);gap:8px">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="0" aria-label="Clear">⌫</button></div>`}<div class="pad" style="margin:10px 0 14px">${solved?'':'<button class="alt" id="skip">Skip</button>'}</div></div>`);
       on('[data-h]',e=>{sel=+e.dataset.h;draw()});
       on('[data-d]',e=>{const d=+e.dataset.d;if(d)have[sel]=d;else delete have[sel];if(d){const nx=holes.find(h=>!have[h]);if(nx!==undefined)sel=nx}
         if(holes.every(h=>have[h])){if([...rows,...colsI].every(l=>sum(l,val)===sum(l,i=>v[i]))){right++;R.score+=200+holes.length*40+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Solved',null,true);app.querySelectorAll('[data-h],[data-d],#nxt').forEach(b=>b.onclick=null);$('#nxt')?.remove();return later(round,1000)}
@@ -77,7 +81,7 @@ reg('balance','Balance',4,done=>{
 });
 reg('path','Number Path',4,done=>{
   let right=0,lvl=warm('path'),R;
-  intro('path','Tap a path of touching squares that adds up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
+  intro('path','Slide your finger, or tap, along touching squares that add up exactly to the target. Start anywhere. Tap the last square again to undo it. Going over costs a life.','',()=>{
     R=newRun(why=>{S.levels.path=lvl;done({g:'path',score:R.score,note:`${right} targets hit. Level ${lvl}. ${why}`})});round()});
   function round(){
     if(R.over())return;
@@ -88,13 +92,27 @@ reg('path','Number Path',4,done=>{
     const sum=()=>mine.reduce((a,i)=>a+v[i],0);
     const draw=(msg,show,help)=>{
       const tot=sum();
-      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
+      R.show(`<div class="qz"><p class="q">Make ${target}</p><p class="fb">${msg||`So far: ${tot}. ${target-tot} to go`}</p><div class="st"><div class="tbl drag" style="grid-template-columns:repeat(4,1fr)">${v.map((x,i)=>`<button data-c="${i}" class="${(show||mine).includes(i)?'sel':''}">${x}</button>`).join('')}</div></div>${help?`<div class="how">${help}<button class="cta" id="nxt">Got it</button></div>`:'<div class="two" style="margin-top:auto;margin-bottom:18px"><button class="alt" id="clr">Clear</button><button class="alt" id="skip">Skip</button></div>'}</div>`);
       if(show)return;
-      on('[data-c]',e=>{const i=+e.dataset.c,last=mine[mine.length-1];
+      const fits=i=>!mine.includes(i)&&(!mine.length||nb(mine[mine.length-1]).includes(i));
+      const paint=()=>{const tot=sum();app.querySelectorAll('[data-c]').forEach(b=>b.classList.toggle('sel',mine.includes(+b.dataset.c)));$('.fb').textContent=tot>target?`Over by ${tot-target}. Slide back`:`So far: ${tot}. ${target-tot} to go`};
+      const settle=()=>{
+        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);R.hud();return later(round,900)}
+        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}paint()};
+      /* dragging: only the middle of a square counts, so a slanted stroke does not catch its neighbour */
+      const under=(x,y)=>{const b=document.elementFromPoint(x,y)?.closest('[data-c]');if(!b)return;const r=b.getBoundingClientRect();if(Math.abs(x-r.x-r.width/2)<r.width*.38&&Math.abs(y-r.y-r.height/2)<r.height*.38)return+b.dataset.c};
+      let dragged=false;
+      app.querySelectorAll('[data-c]').forEach(b=>b.onpointerdown=ev=>{
+        const from=+b.dataset.c;dragged=false;b.releasePointerCapture?.(ev.pointerId);
+        const move=m=>{const i=under(m.clientX,m.clientY);if(i===undefined||(!dragged&&i===from))return;
+          if(!dragged){dragged=true;if(!mine.includes(from)){if(!fits(from))mine=[];mine.push(from)}else mine.length=mine.indexOf(from)+1}
+          if(i===mine[mine.length-2])mine.pop();else if(fits(i)&&sum()<target)mine.push(i);paint()};
+        const up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(dragged&&b.isConnected)settle()};
+        addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+      on('[data-c]',e=>{if(dragged){dragged=false;return}const i=+e.dataset.c,last=mine[mine.length-1];
         /* a tap that does not touch the path is only a nudge, not a mistake */
-        if(i===last)mine.pop();else if(!mine.includes(i)&&(last===undefined||nb(last).includes(i)))mine.push(i);else{e.classList.add('bad');return}
-        if(sum()===target){right++;R.score+=150+mine.length*20+Math.max(0,90-Math.round((Date.now()-t0)/1000));lvl=Math.min(10,lvl+1);draw('Got it',mine);return later(round,900)}
-        if(sum()>target){const over=sum()-target;mine=[];draw(`Over by ${over}. Start again`);R.lose($('.st'));if(R.lives<=0)later(()=>R.over(),1200);return}draw()});
+        if(i===last)mine.pop();else if(fits(i))mine.push(i);else{e.classList.add('bad');return}
+        settle()});
       on('#clr',()=>{mine=[];draw()});
       on('#skip',()=>{lvl=Math.max(1,lvl-1);let run=v[p[0]];const steps=p.slice(1).map(i=>`${run} + ${v[i]} = ${run+=v[i]}`);
         draw('One way to do it',p,`<b>Keep a running total.</b> Start at ${v[p[0]]}. ${steps.join(', then ')}. Tip: aim close with big squares, then finish with a small one.`);R.lose();on('#nxt',round);auto('#nxt',15)});

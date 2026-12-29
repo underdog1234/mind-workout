@@ -15,6 +15,7 @@ function quiz(id,done,cfg){
     function ask(){
       $('#q').innerHTML=r.q;$('#st').innerHTML=r.stage||'';
       const o=$('#opts');o.style.gridTemplateColumns=`repeat(${r.cols||2},minmax(0,1fr))`;
+      o.className='opts'+(r.cls?' '+r.cls:'');
       o.innerHTML=r.options.map((h,i)=>`<button data-o="${i}">${h}</button>`).join('');
       const limit=r.limit&&Math.max(900,r.limit*Math.pow(.97,Math.max(0,right-18)));
       if(limit)$('#q').insertAdjacentHTML('beforebegin',`<div class="clock"><i style="animation-duration:${limit}ms"></i></div>`);

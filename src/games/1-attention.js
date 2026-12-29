@@ -1,10 +1,13 @@
 /* ---------- speed, attention and memory ---------- */
 const PK='#ff4f9f',BL='#7f9bff',WH='#f4f2ff',YE='#ffd84a',NV='#0c0d1f';
 const fishP='<path d="M8 50C24 24 56 24 74 50C56 76 24 76 8 50Z"/><path d="M70 50L94 30V70Z"/><circle cx="24" cy="44" r="6" fill="#0c0d1f"/>';
-q('odd','Odd Spot',0,{text:'One fish is swimming the other way. Tap it as fast as you can.',make:l=>{
-  const n=Math.min(36,12+l*3),a=rnd(n),dir=rnd(2);
-  return{q:'Find the odd one out',cols:l<5?4:6,answer:a,limit:Math.max(3500,9000-l*550),why:'It was the highlighted one',
-    options:[...Array(n)].map((_,i)=>`<svg viewBox="0 0 100 100" style="transform:scaleX(${(i===a)!==!!dir?-1:1}) rotate(${rnd(17)-8+(twist('odd')?180:0)}deg)" fill="${[PK,BL,WH][l>3?rnd(3):0]}">${fishP}</svg>`)}}});
+/* three ways to be odd: facing the other way, a different tail, or swimming at a slant */
+const fish=tail=>`<path d="M8 50C24 24 56 24 74 50C56 76 24 76 8 50Z"/>${tail?'<circle cx="82" cy="50" r="15"/>':'<path d="M70 50L94 30V70Z"/>'}<circle cx="24" cy="44" r="6" fill="#0c0d1f"/>`;
+q('odd','Odd Spot',0,{text:'One fish is different. It may face the other way, have a different tail or swim at a slant. Tap it as fast as you can.',make:l=>{
+  const n=Math.min(30,12+l*3),a=rnd(n),dir=rnd(2),how=rnd(l<2?1:3),upside=twist('odd')?180:0;
+  return{q:'Find the odd one out',cols:l<4?4:5,cls:'dense',answer:a,limit:Math.max(3500,9000-l*550),why:['It faced the other way','Its tail was different','It swam at a slant'][how],
+    options:[...Array(n)].map((_,i)=>{const odd=i===a,turn=upside+(how===2&&odd?32:rnd(13)-6);
+      return`<svg viewBox="0 0 100 100" style="transform:scaleX(${(how===0&&odd)!==!!dir?-1:1}) rotate(${turn}deg)" fill="${[PK,BL,WH][l>3&&how===0?rnd(3):0]}">${fish(how===1&&odd)}</svg>`})}}});
 reg('firefly','Firefly Trail',0,done=>{
   let lvl=warm('firefly'),right=0,R;
   intro('firefly','Some fireflies glow at the start. Keep your eyes on them while they all move, then tap the ones that glowed.','',()=>{
@@ -95,6 +98,8 @@ reg('face','Name That Face',1,done=>{
     meet();
   }
 });
+const FOOD={milk:'🥛',bread:'🍞',eggs:'🥚',apples:'🍎',rice:'🍚',cheese:'🧀',butter:'🧈',carrots:'🥕',onions:'🧅',coffee:'☕',honey:'🍯',bananas:'🍌',yoghurt:'🍦',chicken:'🍗',pasta:'🍝',lemons:'🍋',soap:'🧼',flour:'🌾',tomatoes:'🍅',potatoes:'🥔',juice:'🧃',jam:'🍓',tuna:'🐟',beans:'🫘',oats:'🥣',pears:'🍐',garlic:'🧄',sugar:'🍬',salt:'🧂',peas:'🟢'};
+const food=x=>`<i aria-hidden="true">${FOOD[x]}</i>`;
 const ITEMS='milk bread eggs apples rice cheese butter carrots onions coffee honey bananas yoghurt chicken pasta lemons soap flour tomatoes potatoes juice jam tuna beans oats pears garlic sugar salt peas'.split(' ');
 reg('shop','Shopping Run',1,done=>{
   let lvl=warm('shop'),right=0,R;
@@ -103,7 +108,7 @@ reg('shop','Shopping Run',1,done=>{
   function trip(){
     if(R.over())return;
     const k=Math.min(12,4+lvl),all=sample(ITEMS,Math.min(ITEMS.length,k*2)),list=all.slice(0,k);let gone=false;
-    R.show(`<main><p class="q">Your list: ${k} things</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li>${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
+    R.show(`<main><p class="q">Your list: ${k} things</p><ul class="pad" style="columns:2;list-style:none;margin-top:16px;font-size:22px;font-weight:700;line-height:2">${list.map(x=>`<li data-item="${x}">${food(x)} ${x}</li>`).join('')}</ul><div class="pad" style="margin-top:auto"><button class="cta" id="go">I’ve got it</button></div></main>`);
     const next=()=>{if(!gone){gone=true;sums(0)}};on('#go',next);later(next,k*3000);
     function sums(i){
       if(i===3)return choose();
@@ -113,11 +118,11 @@ reg('shop','Shopping Run',1,done=>{
     }
     function choose(){
       let picked=0,hit=0;
-      R.show(`<div class="qz"><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" style="font-size:16px;min-height:52px">${x}</button>`).join('')}</div></div>`);
-      const over=()=>{app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;if(list.includes(b.dataset.i)&&!b.classList.contains('ok')){b.classList.add('missed');b.textContent='+ '+b.dataset.i}});
+      R.show(`<div class="qz"><p class="q">What was on the list?</p><p class="fb" id="fb">Pick ${k}</p><div class="opts" style="grid-template-columns:repeat(3,1fr);gap:8px">${shuffle([...all]).map(x=>`<button data-i="${x}" class="food">${food(x)}<span>${x}</span></button>`).join('')}</div></div>`);
+      const over=()=>{app.querySelectorAll('[data-i]').forEach(b=>{b.onclick=null;if(list.includes(b.dataset.i)&&!b.classList.contains('ok')){b.classList.add('missed');b.querySelector('span').textContent='+ '+b.dataset.i}});
         const clean=hit===k;if(clean){R.score+=200;lvl=Math.min(8,lvl+1);R.hud()}$('#fb').textContent=clean?'All of them':`${hit} of ${k}. The dashed ones were missed`;later(trip,clean?1400:3000)};
       on('[data-i]',e=>{const x=e.dataset.i;e.onclick=null;picked++;
-        if(list.includes(x)){e.classList.add('ok');e.textContent='✓ '+x;hit++;right++;R.score+=100;R.hud()}else{e.classList.add('no');e.textContent='✕ '+x;R.lose(e)}
+        if(list.includes(x)){e.classList.add('ok');e.querySelector('span').textContent='✓ '+x;hit++;right++;R.score+=100;R.hud()}else{e.classList.add('no');e.querySelector('span').textContent='✕ '+x;R.lose(e)}
         $('#fb').textContent=picked<k?`Pick ${k-picked} more`:'';if(picked===k||R.lives<=0)over()});
     }
   }

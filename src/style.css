@@ -141,3 +141,9 @@ button:active:not(:disabled){scale:.93;filter:brightness(1.45)}
 .cur{margin-top:10px;font-weight:700}.cl{list-style:none;margin:6px 24px}.cl button{display:block;width:100%;text-align:left;padding:8px 0;border-top:1px solid #2b2a5c;color:var(--dim);min-height:44px}.cl button.got{text-decoration:line-through;opacity:.6}
 @media(max-height:700px){.qz>.opts button{min-height:56px}.qz>.opts{margin-bottom:10px;padding-top:6px}.slot2{grid-template-rows:auto 46px;margin-bottom:6px}.slot2 b{font-size:28px;line-height:46px}.bottom .two .alt{min-height:60px}}
 .qz:not(.cross) .opts:not(.keys):has(>button:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.drag,.drag button{touch-action:none}
+.qz>.opts.dense{gap:6px;margin-left:12px;margin-right:12px}.qz>.opts.dense button{min-height:58px;padding:2px;border-width:2px}
+.qz>.opts.doors{gap:16px}.qz>.opts.doors button{min-height:150px;flex-direction:column;gap:8px;border-width:5px;border-radius:70px 70px 0 0;font-size:15px}
+.opts button.food{flex-direction:column;gap:2px;font-size:15px;min-height:58px;line-height:1.2;padding:3px}.food i,li i{font-style:normal}.food i{font-size:22px}
+.spin{display:flex;justify-content:center;margin-top:10px}.spin svg{animation:spin 2.4s ease-in-out infinite}@keyframes spin{0%,15%{transform:rotate(0)}75%,100%{transform:rotate(var(--t))}}
+@media(max-height:700px){.qz>.opts.dense button{min-height:46px}.qz>.opts.doors button{min-height:110px}.opts button.food{min-height:46px;font-size:13px}.food i{font-size:18px}.spin svg{width:56px}}
