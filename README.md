@@ -8,4 +8,4 @@ Build: `cd src && npm install && python3 build.py && node icons.js` (icons need 
 
 Word list: SCOWL via `wordlist-english`, filtered with `naughty-words`. Fonts: Dela Gothic One and Work Sans (SIL Open Font Licence).
 
-Daily reminder: the app makes a code on the More screen. Save it as the repository secret `REMINDER`; `.github/workflows/remind.yml` then sends a web push at the first run after the chosen time (GitHub can start scheduled jobs hours late, so the job runs often). To test, run the "Daily reminder" workflow by hand. GitHub pauses schedules after 60 days without changes to a public repository.
+Daily reminder: players turn it on in the app’s More screen. `server/cloud/worker.js` runs on Cloudflare’s free plan (config in `wrangler.toml`, deployed by Cloudflare on every push to main), stores each phone’s push address, chosen hour, time zone and last day played, and sends the reminders every 15 minutes. It needs no secrets.
