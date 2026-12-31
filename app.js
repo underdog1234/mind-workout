@@ -79,7 +79,7 @@ function home(){
   on('[data-g]',e=>{enter();from=home;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
 }
 function workout(i,list){
-  enter();capped=true;
+  enter();capped=true;step=`Game ${plan().indexOf(list[i])+1} of ${plan().length}`;
   PLAY[list[i]](r=>result(r,{i,list}));
 }
 function result(r,flow){
@@ -104,7 +104,7 @@ function result(r,flow){
   on('#end',leave);
 }
 function intro(g,text,extra,start,secs){
-  live=null;$('.confetti')?.remove();
+  live=null;gameId=g;$('.confetti')?.remove();
   if(typeof text==='function')text=text();
   /* the rules are shown the first time only; after that they fold away */
   S.read??=[];const known=S.read.includes(g);
@@ -123,7 +123,7 @@ function games(){
   on('[data-g]',e=>{enter();from=games;capped=false;PLAY[e.dataset.g](r=>result(r,null))});
 }
 /* ---------- lives: every game runs until three mistakes, Finish, or two minutes in the workout ---------- */
-const CAP=120;let capped=false,live=null,away=0,awayAt=0;
+const CAP=120;let capped=false,live=null,away=0,awayAt=0,gameId='',step='';
 document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(awayAt){away+=Date.now()-awayAt;awayAt=0}});
 /* a warm-up: start two levels below where you last reached */
 const warm=(id,low=1)=>Math.max(low,(S.levels[id]||low)-2);
@@ -134,12 +134,19 @@ function newRun(finish){
   /* call between rounds: true once the run has ended */
   R.over=()=>{if(R.lives<=0)R.end('Out of lives.');else if(capped&&secs()>=CAP)R.end('That is your two minutes.');return R.done};
   R.left=()=>Math.max(0,Math.ceil(CAP-secs()));
+  /* how far through: in the workout it is time used of the two minutes. Played on its own a game has
+     no set end, so the bar is the score against your best */
+  const top=S.sessions.filter(x=>x.g===gameId&&!x.replay&&x.m).reduce((m,x)=>Math.max(m,x.score),0);
+  R.bar=()=>{const p=$('#prog');if(!p)return;let part,text;
+    if(capped){const left=R.left();part=1-left/CAP;text=`${step} · ${left?(left/60|0)+':'+String(left%60).padStart(2,'0')+' left':'last round'}`}
+    else{part=top?Math.min(1,R.score/top):0;text=!top?'No set end. 3 mistakes finishes it':R.score>top?'New best score!':R.score<top?`${(top-R.score).toLocaleString()} to reach your best`:'Level with your best'}
+    p.firstChild.firstChild.style.width=part*100+'%';p.lastChild.textContent=text;p.setAttribute('aria-valuenow',Math.round(part*100));p.setAttribute('aria-valuetext',text)};
   R.lose=el=>{R.lives--;oops(el);R.hud()};
-  let shown=0;R.hud=()=>{const h=$('#hud');if(h&&R.score>shown){shown=R.score;cheer();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop')}if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`};
-  R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div>${html}`);
+  let shown=0;R.hud=()=>{const h=$('#hud');if(h&&R.score>shown){shown=R.score;cheer();h.classList.remove('pop');void h.offsetWidth;h.classList.add('pop')}if(h)h.innerHTML=`<b>${R.score.toLocaleString()}</b><span class="lives" role="img" aria-label="${Math.max(0,R.lives)} lives left">${[0,1,2].map(i=>`<i class="${i<R.lives?'on':''}"></i>`).join('')}</span>`;R.bar()};
+  R.show=html=>{screen(`<div class="row top"><button data-leave>Quit</button><span id="hud"></span><button data-fin>Finish</button></div><div class="prog" id="prog" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><u><i></i></u><span></span></div>${html}`);
     on('[data-leave]',()=>{R.done=true;clearInterval(iv);live=null;leave()});on('[data-fin]',()=>R.end('You finished early.'));R.hud()};
   /* a long puzzle cannot hold the workout up for ever */
-  const iv=setInterval(()=>{if(live!==R)return clearInterval(iv);if(capped&&!document.hidden&&secs()>=CAP+30)R.end('That is your two minutes.')},1000);
+  const iv=setInterval(()=>{if(live!==R)return clearInterval(iv);if(!document.hidden)R.bar();if(capped&&!document.hidden&&secs()>=CAP+30)R.end('That is your two minutes.')},1000);
   live=R;return R;
 }
 /* ---------- Flash Field ---------- */
@@ -1360,7 +1367,7 @@ function chart(el,data,base){
 function more(){
   screen(`<main><div class="pad" style="margin-top:20px"><h1>More</h1><div id="rem"></div><h2 style="margin-top:30px">Vibration and sound</h2>
   <button class="alt" id="vib" style="margin-top:14px"></button><button class="alt" id="snd" style="margin-top:12px"></button><button class="alt" id="vt" style="margin-top:12px">Test vibration</button>
-  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version b6de57</p>
+  <p class="msg" style="margin:10px 0 0" id="vm" aria-live="polite"></p><p class="msg" style="margin:6px 0 0">Version 79d139</p>
   <h2 style="margin-top:30px">Easier to see</h2><button class="alt" id="pat" style="margin-top:14px"></button><button class="alt" id="big" style="margin-top:12px"></button>
   <h2 style="margin-top:30px">Backup</h2><p style="margin-top:12px">Your scores stay on this phone. Save or share your backup somewhere safe, such as your Drive or an email to yourself.</p>
   <button class="cta" id="sh" style="margin-top:14px">Share backup</button><button class="alt" id="sf" style="margin-top:14px">Save backup file</button><p class="msg" style="margin:10px 0 0" id="bm" aria-live="polite"></p>
